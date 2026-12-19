@@ -4,7 +4,6 @@
 >
 > 这是一份「从硬件到框架」的 AI Infra 学习记录：做了什么、量到了什么、哪些结论被实测推翻、哪些还没做完。
 
-**作者**：林义方（Yifang Lin） · 北京信息科技大学
 **时间**：2026-11 — 2026-12 · **版本**：v1.0（对应原始实验手册 v0.4）
 
 ---
@@ -212,4 +211,3 @@ This repository documents a hands-on AI infrastructure lab built on a single sel
 - llama.cpp（ggml-org）、nanoGPT（Karpathy）、NVIDIA CUDA Samples、perftest / nccl-tests 等开源工具。
 - 代码与文档采用 [MIT License](LICENSE)。原始 HTML 手册保留原貌，仅作学习记录。
 
-**联系**：林义方 · 2023011373@bistu.edu.cn
