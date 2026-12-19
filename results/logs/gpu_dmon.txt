@@ -1,0 +1,5 @@
+# ubuntu1, 2026-12-09 — nvidia-smi dmon during ResNet-18 training (sm/enc/dec utilisation)
+# gpu     sm    mem    enc    dec    jpg    ofa
+    0     99     42      0      0      -      -
+    0     99     43      0      0      -      -
+    0     99     43      0      0      -      -

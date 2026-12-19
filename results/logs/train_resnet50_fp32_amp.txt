@@ -1,0 +1,10 @@
+# ubuntu1, 2026-12-09 — 8 vCPU, ResNet-50, bs=64, FP32 vs AMP
+arch=resnet50 amp=False
+epoch 1  2027 img/s  peak mem 5.19 GiB
+epoch 2  1944 img/s  peak mem 5.19 GiB
+# 平均约 1986 img/s
+
+arch=resnet50 amp=True
+epoch 1  1505 img/s  peak mem 5.15 GiB
+epoch 2  1634 img/s  peak mem 5.15 GiB
+# 平均约 1570 img/s（约为 FP32 的 79%）

@@ -1,0 +1,4 @@
+# ubuntu1, 2026-12-09 — python ~/lab/bench_matmul.py
+GRID P40-12Q mem GB: 12.9
+torch.float32    n=4096  15.6 ms/iter  8.83 TFLOPS
+torch.float16    n=4096  13.7 ms/iter  10.06 TFLOPS

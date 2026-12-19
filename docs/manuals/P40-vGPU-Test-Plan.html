@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tesla P40 vGPU 双虚机测试方案</title>
+<style>
+:root {
+  --cisco-blue:#3070E7; --cisco-dark-blue:#0F1729; --cisco-light-blue:#3B82F6;
+  --cisco-green:#22C55E; --cisco-yellow:#F59E0B; --cisco-orange:#FF9000;
+  --cisco-red:#EF4444; --cisco-teal:#16BDEB;
+  --cisco-gray:#64748B; --cisco-light-gray:#F8FAFC;
+  --cisco-navy:#07182D; --cisco-secondary:#94A3B8; --nav-width:280px;
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--cisco-light-gray); color:#0F1729;
+  font-family:'CiscoSans','Helvetica Neue',Helvetica,-apple-system,BlinkMacSystemFont,
+    "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",Arial,sans-serif;
+  font-size:14px; line-height:1.65; }
+.nav-sidebar { position:fixed; inset:0 auto 0 0; width:var(--nav-width); overflow-y:auto;
+  background:linear-gradient(180deg,var(--cisco-dark-blue),var(--cisco-navy)); color:#fff; padding:22px 0 40px; }
+.nav-logo { padding:0 20px 16px; }
+.nav-logo h2 { margin:0 0 4px; font-size:16px; font-weight:650; }
+.nav-logo .subtitle { display:block; color:var(--cisco-secondary); font-size:12px; }
+.version-badge { display:inline-block; margin-top:10px; background:var(--cisco-green); color:#052e16;
+  font-size:11px; font-weight:700; border-radius:999px; padding:2px 8px; }
+.nav-section-title { margin:16px 20px 6px; font-size:11px; letter-spacing:.06em; color:#94A3B8; }
+.nav-item { display:block; padding:7px 20px; color:#CBD5E1; text-decoration:none; font-size:13px; border-left:3px solid transparent; }
+.nav-item.level-2 { padding-left:32px; font-size:12px; color:#94A3B8; }
+.nav-item:hover, .nav-item.active { background:#1E293B; color:#fff; border-left-color:var(--cisco-blue); }
+.main-content { margin-left:var(--nav-width); }
+.header { padding:28px 36px 8px; }
+.header h1 { margin:0 0 6px; font-size:28px; font-weight:300; }
+.header p { margin:0; color:var(--cisco-gray); max-width:920px; }
+.meta { margin-top:10px; color:var(--cisco-secondary); font-size:12px; }
+.container { max-width:1400px; margin:0 auto; padding:18px 36px 60px; }
+.section { background:#fff; border-radius:12px; box-shadow:0 1px 4px rgba(15,23,41,.08); margin:0 0 16px; scroll-margin-top:20px; }
+.section-header { font-size:18px; font-weight:650; padding:16px 22px 0; color:var(--cisco-dark-blue); }
+.section-content { padding:6px 22px 20px; }
+.section-content h3 { font-size:16px; margin:18px 0 8px; }
+.section-content h4 { font-size:14px; margin:14px 0 6px; }
+.section-content p, .section-content ul, .section-content ol { margin:8px 0; }
+.section-content ul, .section-content ol { padding-left:1.2em; }
+.section-content li { margin:4px 0; }
+table { width:100%; border-collapse:collapse; margin:12px 0; font-size:13px; }
+th { background:var(--cisco-dark-blue); color:#fff; text-align:left; padding:8px 10px; }
+td { padding:8px 10px; border-bottom:1px solid #E2E8F0; vertical-align:top; }
+tr:hover { background:#F8FAFB; }
+code { font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12.5px; background:#F1F5F9; padding:1px 5px; border-radius:4px; }
+pre { background:#0F1729; color:#E2E8F0; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:12.5px; line-height:1.5; }
+pre code { background:transparent; color:inherit; padding:0; }
+.info-box { background:rgba(48,112,231,.08); border-left:4px solid var(--cisco-blue); padding:12px 16px; border-radius:0 8px 8px 0; margin:12px 0; }
+.info-box.success { border-color:var(--cisco-green); background:rgba(34,197,94,.1); }
+.info-box.warning { border-color:var(--cisco-orange); background:rgba(255,144,0,.12); }
+.info-box.error { border-color:var(--cisco-red); background:rgba(239,68,68,.1); }
+.topo { background:#0F1729; color:#E2E8F0; padding:16px 18px; border-radius:8px;
+  font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; line-height:1.45; overflow-x:auto; white-space:pre; }
+.pass { color:#15803d; font-weight:650; }
+.fail { color:#b91c1c; font-weight:650; }
+.skip { color:#b45309; font-weight:650; }
+.footer { padding:8px 36px 40px; color:var(--cisco-secondary); font-size:12px; }
+@media (max-width:900px) {
+  .nav-sidebar { display:none; }
+  .main-content { margin-left:0; }
+}
+@media print {
+  .nav-sidebar { display:none; }
+  .main-content { margin-left:0; }
+}
+</style>
+</head>
+<body>
+<nav class="nav-sidebar">
+  <div class="nav-logo">
+    <h2>P40 vGPU 测试方案</h2>
+    <span class="subtitle">叠加 RoCE 双虚机环境</span>
+    <span class="version-badge">v1.0 · 2026-11-19</span>
+  </div>
+  <div class="nav-section-title">方案</div>
+  <a class="nav-item" href="#scope">范围与不做的事</a>
+  <a class="nav-item" href="#arch">叠加拓扑</a>
+  <a class="nav-item" href="#prereq">前置条件</a>
+  <div class="nav-section-title">部署</div>
+  <a class="nav-item" href="#host">ESXi 装 vGPU Manager</a>
+  <a class="nav-item" href="#assign">两台 VM 各挂 P40-12Q</a>
+  <a class="nav-item" href="#guest">Guest 驱动 / 许可 / CUDA</a>
+  <div class="nav-section-title">测试用例</div>
+  <a class="nav-item" href="#matrix">用例矩阵</a>
+  <a class="nav-item" href="#t1">T1–T4 单卡 CUDA</a>
+  <a class="nav-item" href="#t5">T5 并发与分时</a>
+  <a class="nav-item" href="#t6">T6–T7 与 RoCE 叠加</a>
+  <a class="nav-item" href="#t8">T8 隔离与故障</a>
+  <a class="nav-item" href="#record">记录表与判定</a>
+</nav>
+
+<div class="main-content">
+  <div class="header">
+    <h1>Tesla P40 分时 vGPU 双虚机测试方案</h1>
+    <p>在已有的 ESXi + ConnectX-4 RoCE 点对点环境上，用 NVIDIA <strong>vGPU 16.x</strong> 把一块 P40（24 GB）切成两个 <code>P40-12Q</code>，分别给 VM-A / VM-B。这是帧缓冲切分 + 引擎分时，<strong>不是 MIG</strong>。控制面仍走 VMXNET3，RoCE 仍走光纤口。</p>
+    <div class="meta">叠加手册：RoCE-ConnectX4-ESXi-Lab-Manual.html · 许可：每台 VM 一张 vWS（Q 系列）· 维护已于 2026-07 结束，仅作实验室</div>
+  </div>
+  <div class="container">
+
+<section class="section" id="route">
+  <div class="section-header">0. 客机路线：先 26.04 试，失败回退 24.04</div>
+  <div class="section-content">
+    <table>
+      <thead><tr><th>路线</th><th>客机</th><th>状态</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>A（先试）</td><td>Ubuntu 26.04</td><td class="skip">不在 vGPU 16.x 支持列表</td><td>结果只作为实验记录，不作为可支持结论。驱动编译、CUDA 编译都可能失败。</td></tr>
+        <tr><td>B（回退）</td><td>Ubuntu 24.04</td><td class="pass">vGPU 16.8+ 支持 24.04 客机</td><td>CUDA 用 12.9。11.8 只列到 22.04，不能用于 24.04。</td></tr>
+      </tbody>
+    </table>
+    <p><strong>回退判定（任一项出现即切到路线 B）：</strong></p>
+    <ol>
+      <li><code>NVIDIA-Linux-*-grid.run --dkms</code> 在 26.04 上编译失败，且改内核或补丁无法解决。</li>
+      <li><code>nvidia-smi</code> 看不到 vGPU 切分，或许可状态一直不是 Licensed。</li>
+      <li>CUDA 12.9 的 deviceQuery 编译或运行失败，且 glibc 头文件补丁无效。</li>
+      <li>T3 通过后，T5 / T6 / T8 出现不能复现的 GPU 掉线，或 RoCE ib_send_bw 回归失败。</li>
+    </ol>
+    <p><strong>回退步骤：</strong>先给 26.04 的两台 VM 做快照并保存失败日志（<code>/var/log/nvidia-installer.log</code>、<code>make.log</code>、<code>dmesg</code>）。然后按 24.04 重建客机，RoCE 网卡配置照搬手册，方案其他部分不变。</p>
+    <div class="info-box warning"><strong>无论哪条路线：</strong>P40 的 vGPU 维护已于 2026-07 结束，驱动是最后版本，没有后续修复。CUDA 13.0 起不再支持 Pascal，所以 CUDA 只能用 12.x，本方案统一用 12.9。</div>
+  </div>
+</section>
+
+<section class="section" id="scope">
+  <div class="section-header">1. 范围：做什么、明确不做</div>
+  <div class="section-content">
+    <table>
+      <thead><tr><th>能力</th><th>本方案</th></tr></thead>
+      <tbody>
+        <tr><td>MIG 硬件隔离</td><td class="fail">不做。P40（Pascal）无 MIG</td></tr>
+        <tr><td>两台 VM 同时看到一块“12 GB GPU”</td><td class="pass">做。vGPU 分时，profile 必须相同</td></tr>
+        <tr><td>CUDA 计算（FP32 / INT8）</td><td class="pass">做。Q 系列 + vWS。工具包统一用 CUDA 12.9（见第 0 节）</td></tr>
+        <tr><td>GPUDirect RDMA / nv_peer_mem</td><td class="fail">不做、不验收。vGPU 上 GDR 要求 GPU 支持 SR-IOV，P40 没有</td></tr>
+        <tr><td>NCCL 走 NVLink / P2P</td><td class="fail">P40 无 NVLink；vGPU 无 CUDA P2P</td></tr>
+        <tr><td>NCCL 走 RoCE（经 CPU bounce）</td><td class="skip">可选探路，不作为必过项</td></tr>
+        <tr><td>RoCE ib_send_bw 回归</td><td class="pass">必做。加 vGPU 后光纤面不能坏</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box warning">
+      <strong>生命周期：</strong>P40 最后支持的 vGPU 分支是 <strong>16.x</strong>，官方维护 2026-07 结束。不要装 vGPU 17/19（没有 P40）。本方案是实验室路径，不是可支持的生产设计。
+    </div>
+    <div class="info-box">
+      分时语义：两台 VM <strong>不能同时占用 3D/Compute 引擎</strong>。调度器轮流给时间片。显存 12+12 GB 隔离；算力是争用。并发 CUDA 的总吞吐接近一块 P40，而不是两块。
+    </div>
+  </div>
+</section>
+
+<section class="section" id="arch">
+  <div class="section-header">2. 叠加拓扑</div>
+  <div class="section-content">
+    <div class="topo">ESXi Host
+│
+├─ 控制面  vSwitch / VMXNET3
+│     VM-A ens160  192.168.10.11    SSH / apt / 许可证租约 / mpirun
+│     VM-B ens160  192.168.10.12
+│
+├─ 数据面  ConnectX-4  光纤直连（沿用 RoCE 手册）
+│     VM-A mlx5_0  192.168.20.11
+│     VM-B mlx5_0  192.168.20.12
+│
+└─ Tesla P40 24GB   ← NVIDIA vGPU Manager（不是 PCI 直通）
+      P40-12Q ──────────────► VM-A  （12 GB FB，Q 系列）
+      P40-12Q ──────────────► VM-B  （12 GB FB，同一 profile）
+
+许可证：NVIDIA License System（CLS 或 DLS）
+        客户端走 192.168.10.0/24，端口 443/80
+        禁止把许可证流量放到 192.168.20.0/24</div>
+    <p>GPU 走 vGPU Manager；网卡继续 SR-IOV/直通。二者不要配成同一块 PCI 设备的 Passthrough。P40 必须从 ESXi 的 PCI Passthrough 列表里拿出来，交给 NVIDIA VIB 认领。</p>
+  </div>
+</section>
+
+<section class="section" id="prereq">
+  <div class="section-header">3. 前置条件（不满足则中止）</div>
+  <div class="section-content">
+    <ol>
+      <li>ESXi 已是 <strong>vSphere Enterprise Plus 或 vSphere Foundation</strong>（无许可证则 UI 里没有 vGPU 类型）。</li>
+      <li>NVIDIA Licensing Portal 能下到 <strong>vGPU 16.x 最后一版</strong>：Host Driver（ESXi 8.0 对应包）+ Linux Guest Driver（<code>*-grid.run</code>）。</li>
+      <li>两张 <strong>RTX vWS</strong>（或历史 Quadro vDWS）浮动许可。Q 系列软件强制许可；无许可约 20 分钟后功能降级，CUDA 会停。</li>
+      <li>P40 被动散热：机箱风道对着 GPU，idle 温度可接受。</li>
+      <li>两台 Ubuntu 虚机（当前是 26.04，回退则重建为 24.04，见第 0 节）；RoCE 手册 T1–T7 已通过（管理网 SSH、光纤 ib_send_bw）。</li>
+      <li>BIOS VT-d 已开（网卡直通需要）。vGPU 本身用 NVIDIA 媒介，不要求把 GPU 放进 IOMMU 直通组。</li>
+    </ol>
+    <table>
+      <thead><tr><th>本实验选用</th><th>值</th><th>原因</th></tr></thead>
+      <tbody>
+        <tr><td>Profile</td><td><code>P40-12Q</code> × 2</td><td>24 GB 对半；Q 系列才有 CUDA；vGPU 16 在 Pascal 上 <strong>不允许混不同类型</strong>（异构切分是 17+）</td></tr>
+        <tr><td>不要用</td><td>P40-12B / P40-12A</td><td>B/A 不是给 CUDA 服务器用的</td></tr>
+        <tr><td>不要用</td><td>P40-8Q + P40-12Q</td><td>同一物理 GPU 上类型必须一致</td></tr>
+        <tr><td>Guest CUDA</td><td>12.9 runfile，<strong>取消勾选 Driver</strong></td><td>Pascal 能用的最后一个 12.x；CUDA 13.0 起不支持 Pascal。驱动必须是 GRID/vGPU 客机驱动。22.04 才能用 11.8</td></tr>
+        <tr><td>调度</td><td>先 Equal Share，再对比 Best Effort</td><td>T5 公平性</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section" id="host">
+  <div class="section-header">4. 宿主机：安装 vGPU Manager</div>
+  <div class="section-content">
+    <ol>
+      <li>把该主机上所有使用 GPU 的虚机关机。</li>
+      <li>若 P40 曾勾过 PCI Passthrough：主机 → PCI 设备 → 取消 Passthrough → 重启。</li>
+      <li>把 16.x 的 ESXi 8.0 VIB/组件上传到 datastore（文件名以 NVIDIA 包为准，常见含 <code>NVIDIA-AIE_ESXi_8.0</code> 或 <code>NVIDIA-VMware_esxi_8.0_Host_Driver</code>）。</li>
+    </ol>
+    <pre><code># ESXi shell
+esxcli software vib install -v /vmfs/volumes/datastore1/NVIDIA-*.vib
+# 或组件：
+# esxcli software component apply -d /vmfs/volumes/datastore1/NVIDIA-*.zip
+reboot
+
+# 重启后
+nvidia-smi
+# 应看到 Tesla P40，驱动为 vGPU Manager，不是 passthrough
+esxcli software vib list | grep -i nvidia</code></pre>
+    <p>vCenter：主机 → 配置 → 图形 → 共享 PCI 设备，应列出 P40。若仍空白，检查 VIB 是否与 ESXi 大版本匹配、GPU 是否被 vmkernel 图形占用。</p>
+  </div>
+</section>
+
+<section class="section" id="assign">
+  <div class="section-header">5. 虚机：各加一块 P40-12Q</div>
+  <div class="section-content">
+    <p>两台 VM 都关机后编辑：</p>
+    <ol>
+      <li>添加 PCI 设备 → NVIDIA GRID vGPU（或 Shared PCI Device）。</li>
+      <li>GPU 类型选 <code>P40-12Q</code>（12 GB，4 heads）。<strong>两台必须同类型。</strong></li>
+      <li>保留原有：VMXNET3 管理网 + ConnectX VF/直通。不要删 RoCE 设备。</li>
+      <li>内存继续 <strong>全部预留</strong>（SR-IOV 网卡已要求）。</li>
+      <li>CPU：建议开硬件虚拟化暴露（已有则保持）。固件 EFI。</li>
+    </ol>
+    <p>先只开 VM-A，确认能进系统；再开 VM-B。若第二台提示无可用 vGPU：第一台占用了整卡（错选了 24Q）或类型不一致。</p>
+    <pre><code># 宿主机上看切分
+nvidia-smi
+nvidia-smi vgpu
+# 期望：两个 vGPU，各 12288 MiB，VM 名对应</code></pre>
+  </div>
+</section>
+
+<section class="section" id="guest">
+  <div class="section-header">6. Guest：GRID 驱动、许可证、CUDA 12.9</div>
+  <div class="section-content">
+    <p>全程 SSH 走 <code>192.168.10.x</code>。许可证客户端也只走管理网。</p>
+    <h3>6.1 客机驱动</h3>
+    <pre><code>sudo apt-get update
+sudo apt-get install -y build-essential dkms linux-headers-$(uname -r)
+# 禁用 nouveau
+echo -e "blacklist nouveau\noptions nouveau modeset=0" | sudo tee /etc/modprobe.d/blacklist-nouveau.conf
+sudo update-initramfs -u
+
+chmod +x NVIDIA-Linux-x86_64-*-grid.run
+sudo ./NVIDIA-Linux-x86_64-*-grid.run --dkms
+sudo reboot
+nvidia-smi
+# 应看到 GRID / Tesla P40，Memory-Usage 上限约 12288 MiB</code></pre>
+    <h3>6.2 许可证（NVIDIA License System）</h3>
+    <p>在 CLS 或 DLS 生成 Client Configuration Token，放到客机默认目录（Linux 一般为 <code>/etc/nvidia/ClientConfigToken/</code>，以 16.x 文档为准）。</p>
+    <pre><code>sudo mkdir -p /etc/nvidia/ClientConfigToken
+sudo cp client_configuration_token.tok /etc/nvidia/ClientConfigToken/
+sudo chmod 744 /etc/nvidia/ClientConfigToken/*.tok
+sudo nvidia-gridd --test   # 若该版本提供
+# 或
+nvidia-smi -q | grep -A6 "License"
+# 期望 Licensed / vWS，不要 Unlicensed</code></pre>
+    <div class="info-box error">Token 下载、租约续约必须走管理网。不要给 RoCE 口配 default route，否则许可证服务器不可达，20 分钟后 CUDA 被掐。</div>
+    <h3>6.3 CUDA 11.8（不要覆盖 GRID 驱动）</h3>
+    <pre><code>wget https://developer.download.nvidia.com/compute/cuda/11.8.0/local_installers/cuda_11.8.0_520.61.05_linux.run
+sudo sh cuda_11.8.0_520.61.05_linux.run
+# 交互：取消 Driver；只装 Toolkit + Samples
+echo 'export PATH=/usr/local/cuda-11.8/bin:$PATH' >> ~/.bashrc
+echo 'export LD_LIBRARY_PATH=/usr/local/cuda-11.8/lib64:$LD_LIBRARY_PATH' >> ~/.bashrc
+nvcc --version   # 11.8
+nvidia-smi       # 驱动仍是 GRID，不是 520 发行版驱动</code></pre>
+  </div>
+</section>
+
+<section class="section" id="matrix">
+  <div class="section-header">7. 用例矩阵</div>
+  <div class="section-content">
+    <table>
+      <thead><tr><th>ID</th><th>名称</th><th>必过</th><th>目的</th></tr></thead>
+      <tbody>
+        <tr><td>T1</td><td>设备可见性</td><td>是</td><td>两台都是 12 GB vGPU，宿主机 nvidia-smi vgpu 对应两 VM</td></tr>
+        <tr><td>T2</td><td>许可状态</td><td>是</td><td>Licensed；管理网中断后租约行为可观察（记录即可）</td></tr>
+        <tr><td>T3</td><td>CUDA deviceQuery / bandwidthTest</td><td>是</td><td>计算栈可用</td></tr>
+        <tr><td>T4</td><td>单 VM 满载</td><td>是</td><td>另一台 idle 时，占用接近整卡算力</td></tr>
+        <tr><td>T5</td><td>双 VM 同时满载</td><td>是</td><td>总吞吐 ≈ T4，单 VM 约减半（Equal Share）</td></tr>
+        <tr><td>T6</td><td>RoCE 回归</td><td>是</td><td>ib_send_bw 仍走 192.168.20.x；SSH 仍 10.x</td></tr>
+        <tr><td>T7</td><td>GPU→CPU→RoCE 接力</td><td>是</td><td>证明没有 GDR 时数据路径仍通（memcpy + RDMA）</td></tr>
+        <tr><td>T8</td><td>故障隔离</td><td>是</td><td>一台 OOM / 重启，另一台 CUDA 与 RoCE 仍在</td></tr>
+        <tr><td>T9</td><td>NCCL over RoCE（bounce）</td><td>否</td><td>探路；失败不否决方案</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section" id="t1">
+  <div class="section-header">8. T1–T4 单卡 CUDA</div>
+  <div class="section-content">
+    <h3>T1 设备</h3>
+    <pre><code># 两台 VM
+nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv
+# 期望 memory.total ≈ 12288 MiB，不是 24576
+
+# ESXi
+nvidia-smi vgpu</code></pre>
+    <p><span class="pass">通过：</span>两台各 12 GB；宿主机两个 vGPU 实例。<span class="fail">失败：</span>只有一台能看到卡，或看到 24 GB（误用 24Q / 直通）。</p>
+    <h3>T2 许可</h3>
+    <pre><code>nvidia-smi -q | grep -i -A8 License</code></pre>
+    <p><span class="pass">通过：</span>License Status = Licensed，产品 vWS/vDWS。</p>
+    <h3>T3 CUDA samples</h3>
+    <pre><code>cd /usr/local/cuda-11.8/samples/1_Utilities/deviceQuery
+sudo make
+./deviceQuery
+cd ../bandwidthTest && sudo make && ./bandwidthTest</code></pre>
+    <p><span class="pass">通过：</span><code>Result = PASS</code>，compute capability 6.1。</p>
+    <h3>T4 单 VM 满载（另一台不要跑 CUDA）</h3>
+    <pre><code># 仅 VM-A
+/usr/local/cuda-11.8/extras/demo_suite/nbody -benchmark -numbodies=65536
+# 或 gpu-burn（若编译成功）限时 60s
+# 记录 GFLOPS / 温度。ESXi nvidia-smi 看整卡利用率</code></pre>
+    <p>记下 VM-A 的 GFLOPS 为 <strong>P_solo</strong>，后面 T5 用。</p>
+  </div>
+</section>
+
+<section class="section" id="t5">
+  <div class="section-header">9. T5 并发与分时（核心）</div>
+  <div class="section-content">
+    <p>两台 VM 用管理网 SSH，<strong>同一时刻</strong>启动相同 nbody/gpu-burn，跑 ≥ 60 s。</p>
+    <pre><code># 两端同时
+/usr/local/cuda-11.8/extras/demo_suite/nbody -benchmark -numbodies=65536</code></pre>
+    <table>
+      <thead><tr><th>观察</th><th>Equal Share 期望</th></tr></thead>
+      <tbody>
+        <tr><td>VM-A、VM-B 各自 GFLOPS</td><td>约 0.4–0.6 × P_solo（调度开销）</td></tr>
+        <tr><td>两者之和</td><td>接近 P_solo，明显小于 2 × P_solo</td></tr>
+        <tr><td>nvidia-smi 显存</td><td>各不超过 12 GB；互不侵占</td></tr>
+      </tbody>
+    </table>
+    <p>若 ESXi 允许改 vGPU 调度（Equal Share / Best Effort / Equal Share with Fixed Share），改一次再测：Best Effort 下抢占更明显，idle 的那台应接近 P_solo。</p>
+    <p><span class="pass">通过：</span>证明是分时而不是两块独立 GPU。<span class="fail">失败：</span>两台同时跑出现 TDR/驱动丢失，或一台能跑一台 CUDA_ERROR_INVALID_DEVICE。</p>
+  </div>
+</section>
+
+<section class="section" id="t6">
+  <div class="section-header">10. T6–T7 与 RoCE 叠加</div>
+  <div class="section-content">
+    <h3>T6 RoCE 回归（必过）</h3>
+    <p>vGPU 装完后重跑光纤测试。SSH 只用 10.x；RDMA 目标仍是 20.x。</p>
+    <pre><code># VM-A
+ib_send_bw -d mlx5_0 -F --report_gbits
+# VM-B
+ib_send_bw -d mlx5_0 -F --report_gbits 192.168.20.11
+
+# 负例
+sudo ip link set ens1f0 down
+ssh user@192.168.10.11   # 必须仍通
+sudo ip link set ens1f0 up</code></pre>
+    <p><span class="pass">通过：</span>带宽与加 vGPU 前同量级（10G ~9、25G ~20+ Gb/s）；控制面独立。</p>
+    <h3>T7 GPU → 主机内存 → RoCE（没有 GDR 的诚实路径）</h3>
+    <pre><code># 概念：cudaMemcpy D2H，再 ib_write_bw 把 host buffer 打到对端
+# 可用 perftest 的 CUDA 模式验证「是否误开 GDR」：
+ib_write_bw -d mlx5_0 -F --report_gbits --use_cuda 192.168.20.11
+# P40 vGPU 上 --use_cuda / GPUDirect 预期失败或回退到 host。
+# 失败是 T7 的「预期结果」之一，记为 GDR_UNSUPPORTED。
+# 然后用普通 ib_write_bw（host MR）证明 RDMA 本身完好。</code></pre>
+    <p>自写最小流程也可：VM-A 分配 device 缓冲 → D2H → <code>ib_write_bw</code> 到 VM-B host → VM-B H2D。验收的是<strong>功能通路</strong>，延迟会比 GDR 差一个数量级，不要当性能指标。</p>
+  </div>
+</section>
+
+<section class="section" id="t8">
+  <div class="section-header">11. T8 隔离与 T9 可选 NCCL</div>
+  <div class="section-content">
+    <h3>T8</h3>
+    <ol>
+      <li>VM-B 跑 nbody 循环。VM-A 故意 <code>cudaMalloc</code> 超过 12 GB，应 OOM，<strong>VM-B 不停</strong>。</li>
+      <li>硬重启 VM-A。VM-B 的 <code>nvidia-smi</code> 与 <code>ib_send_bw</code> 仍可用。</li>
+      <li>不要在 guest 里跑 <code>mlxfwreset</code>（那是网卡，会影响对端）。</li>
+    </ol>
+    <p>分时 vGPU 的故障隔离弱于 MIG：极端驱动崩溃有可能影响整颗 P40。若两台同时黑屏/CUDA 全死，记为 <span class="fail">隔离不足</span>（对 P40 分时是已知限制，不是操作错误）。</p>
+    <h3>T9 可选 NCCL（不作为门禁）</h3>
+    <pre><code>export NCCL_SOCKET_IFNAME=ens160
+export NCCL_IB_HCA=mlx5_0
+export NCCL_P2P_DISABLE=1
+export NCCL_SHM_DISABLE=1
+export NCCL_DEBUG=INFO
+# 旧版 NCCL 需匹配 CUDA 11.8，不要装当前默认的 12.x/13.x 轮子
+mpirun --host 192.168.10.11,192.168.10.12 -np 2 \
+  --mca oob_tcp_if_include ens160 \
+  ./build/all_reduce_perf -b 8 -e 32M -f 2 -g 1</code></pre>
+    <p>若 NCCL 因 Pascal / vGPU / 旧 CUDA 直接编不过，记录 SKIP。不要为了 T9 升级到 CUDA 12 把 GRID 驱动冲掉。</p>
+  </div>
+</section>
+
+<section class="section" id="record">
+  <div class="section-header">12. 记录表与总判定</div>
+  <div class="section-content">
+    <table>
+      <thead><tr><th>项</th><th>VM-A</th><th>VM-B</th><th>备注</th></tr></thead>
+      <tbody>
+        <tr><td>nvidia-smi 显存</td><td></td><td></td><td></td></tr>
+        <tr><td>License</td><td></td><td></td><td></td></tr>
+        <tr><td>deviceQuery</td><td></td><td></td><td></td></tr>
+        <tr><td>P_solo (GFLOPS)</td><td></td><td>idle</td><td></td></tr>
+        <tr><td>T5 并发 GFLOPS</td><td></td><td></td><td>之和 / P_solo =</td></tr>
+        <tr><td>ib_send_bw Gb/s</td><td colspan="2"></td><td>对端 192.168.20.11</td></tr>
+        <tr><td>--use_cuda</td><td colspan="2"></td><td>预期 GDR_UNSUPPORTED</td></tr>
+        <tr><td>T8 对端是否存活</td><td></td><td></td><td></td></tr>
+        <tr><td>T9 NCCL</td><td colspan="2"></td><td>PASS / FAIL / SKIP</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box success">
+      <strong>方案成功：</strong>T1–T8 必过；T5 证明分时而不是两块卡；T6 证明 vGPU 没有毁掉 RoCE 双平面；T7 接受无 GDR。T9 不影响结论。
+    </div>
+    <div class="info-box warning">
+      若缺 vWS 许可或只能装到 vGPU 19（无 P40），不要用第三方破解 VIB。改为：P40 整卡直通给一台 VM，或换 A30/A100 做真 MIG。
+    </div>
+  </div>
+</section>
+
+  </div>
+  <div class="footer">实验室方案 · 2026-11-19（2026-11-24 更新客机路线） · Tesla P40 + vGPU 16.x + Ubuntu 26.04（回退 24.04）+ CUDA 12.9 · 叠加 ConnectX-4 RoCE 手册</div>
+</div>
+<script>
+const links=[...document.querySelectorAll('.nav-item')];
+const io=new IntersectionObserver(es=>es.forEach(e=>{
+  if(e.isIntersecting) links.forEach(a=>a.classList.toggle('active', a.getAttribute('href')==='#'+e.target.id));
+}),{rootMargin:'-20% 0px -70% 0px'});
+document.querySelectorAll('.section').forEach(s=>io.observe(s));
+</script>
+</body>
+</html>

@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tesla P40 vGPU + RoCE 双虚机实验手册（Ubuntu 24.04 客机）</title>
+<style>
+:root {
+  --cisco-blue:#3070E7; --cisco-dark-blue:#0F1729; --cisco-light-blue:#3B82F6;
+  --cisco-green:#22C55E; --cisco-yellow:#F59E0B; --cisco-orange:#FF9000;
+  --cisco-red:#EF4444; --cisco-teal:#16BDEB;
+  --cisco-gray:#64748B; --cisco-light-gray:#F8FAFC;
+  --cisco-navy:#07182D; --cisco-secondary:#94A3B8; --nav-width:280px;
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--cisco-light-gray); color:var(--cisco-gray);
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+  font-size:14px; line-height:1.6; }
+.nav-sidebar { position:fixed; top:0; left:0; bottom:0; width:var(--nav-width); overflow-y:auto;
+  background:linear-gradient(180deg,var(--cisco-dark-blue),var(--cisco-navy)); color:#fff; padding:0 0 30px; }
+.nav-logo { padding:24px 20px 16px; border-bottom:1px solid rgba(255,255,255,.08); }
+.nav-logo h2 { margin:0; font-size:16px; font-weight:500; color:#fff; }
+.nav-logo .subtitle { display:block; color:var(--cisco-secondary); font-size:12px; margin-top:4px; }
+.version-badge { display:inline-block; margin-top:10px; padding:2px 10px; border-radius:999px;
+  background:var(--cisco-green); color:#07182D; font-size:11px; font-weight:600; }
+.nav-section-title { padding:18px 20px 6px; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--cisco-teal); }
+.nav-item { display:block; padding:7px 20px 7px 20px; color:#cbd5e1; text-decoration:none; font-size:13px;
+  border-left:3px solid transparent; transition:all .2s; }
+.nav-item:hover { background:rgba(48,112,231,.18); color:#fff; border-left-color:var(--cisco-blue); }
+.main-content { margin-left:var(--nav-width); }
+.header { background:linear-gradient(135deg,var(--cisco-navy),var(--cisco-dark-blue)); color:#fff; padding:36px 48px 28px; }
+.header h1 { margin:0 0 6px; font-size:28px; font-weight:300; }
+.header p { margin:0; color:var(--cisco-secondary); }
+.header .meta { margin-top:12px; font-size:12px; color:var(--cisco-secondary); }
+.container { max-width:1200px; margin:0 auto; padding:30px; }
+.section { background:#fff; border-radius:12px; box-shadow:0 1px 3px rgba(15,23,41,.08); margin-bottom:26px; scroll-margin-top:20px; overflow:hidden; }
+.section-header { background:var(--cisco-dark-blue); color:#fff; padding:14px 24px; font-size:18px; font-weight:500; }
+.section-content { padding:22px 26px 26px; }
+.section-content h3 { font-size:16px; color:var(--cisco-dark-blue); margin:22px 0 8px; }
+.section-content h3:first-child { margin-top:0; }
+.section-content h4 { font-size:14px; color:var(--cisco-dark-blue); margin:16px 0 6px; }
+.section-content p { margin:8px 0; }
+.section-content ol, .section-content ul { padding-left:22px; }
+.section-content li { margin:4px 0; }
+code { font-family:'SF Mono',Menlo,Consolas,monospace; font-size:12.5px; background:var(--cisco-light-gray);
+  padding:1px 5px; border-radius:4px; color:var(--cisco-dark-blue); border:1px solid #e2e8f0; }
+pre { background:var(--cisco-navy); color:#e2e8f0; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:12.5px; line-height:1.5; }
+pre code { background:none; border:none; color:inherit; padding:0; }
+table { width:100%; border-collapse:collapse; margin:12px 0; font-size:13px; }
+th { background:var(--cisco-dark-blue); color:#fff; text-align:left; padding:8px 10px; font-weight:500; }
+td { padding:8px 10px; border-bottom:1px solid #e2e8f0; vertical-align:top; }
+tr:nth-child(even) td { background:#f8fafc; }
+.info-box { border-left:4px solid var(--cisco-blue); background:#eef4fd; padding:12px 16px; border-radius:6px; margin:14px 0; color:var(--cisco-dark-blue); }
+.info-box.warning { border-left-color:var(--cisco-yellow); background:#fef7e6; }
+.info-box.success { border-left-color:var(--cisco-green); background:#ecfdf3; }
+.info-box.error { border-left-color:var(--cisco-red); background:#fdecec; }
+.badge { display:inline-block; padding:1px 8px; border-radius:999px; font-size:11px; font-weight:600; }
+.badge-ok { background:#dcfce7; color:#166534; }
+.badge-todo { background:#fef3c7; color:#92400e; }
+.badge-risk { background:#fee2e2; color:#991b1b; }
+.shot { display:block; max-width:100%; border:1px solid #e2e8f0; border-radius:8px; margin:10px 0 4px; box-shadow:0 1px 3px rgba(15,23,41,.06); }
+figure { margin:14px 0; }
+figcaption { font-size:12.5px; color:var(--cisco-gray); margin-top:4px; }
+.footer { text-align:center; color:var(--cisco-secondary); font-size:12px; padding:20px 0 40px; }
+@media (max-width:900px) { .nav-sidebar { display:none; } .main-content { margin-left:0; } .header { padding:24px; } }
+</style>
+</head>
+<body>
+<nav class="nav-sidebar">
+  <div class="nav-logo">
+    <h2>P40 vGPU + RoCE 实验手册</h2>
+    <span class="subtitle">Ubuntu 24.04.4 · DOCA 3.6 · vGPU 16.11</span>
+    <span class="version-badge">v0.2</span>
+  </div>
+  <div class="nav-section-title">概述</div>
+  <a class="nav-item" href="#status">当前状态</a>
+  <a class="nav-item" href="#goal">目标与选型</a>
+  <div class="nav-section-title">步骤</div>
+  <a class="nav-item" href="#s1">1. 已完成的前置（沿用）</a>
+  <a class="nav-item" href="#s2">2. 下载 ISO 并原地重装</a>
+  <a class="nav-item" href="#s3">3. 基础系统与内核</a>
+  <a class="nav-item" href="#s4">4. 双平面网络（netplan）</a>
+  <a class="nav-item" href="#s5">5. 安装 DOCA 3.6</a>
+  <a class="nav-item" href="#s6">6. 验证 RoCE</a>
+  <a class="nav-item" href="#s7">7. vGPU 客机驱动</a>
+  <a class="nav-item" href="#s8">8. 挂 vGPU 与许可</a>
+  <a class="nav-item" href="#s9">9. CUDA 12.9</a>
+  <a class="nav-item" href="#s10">10. NCCL</a>
+  <div class="nav-section-title">收尾</div>
+  <a class="nav-item" href="#s11">11. 测试清单</a>
+  <a class="nav-item" href="#s12">12. 风险与回退</a>
+</nav>
+
+<div class="main-content">
+<header class="header">
+  <h1>Tesla P40 vGPU + RoCE 双虚机实验手册</h1>
+  <p>ESXi 8.0.3 · 两台 Ubuntu 24.04.4 · ConnectX-4 Lx 直通做 RoCE · P40 切成两个 P40-12Q 各一台 · CUDA 12.9 / NCCL</p>
+  <div class="meta">v0.2 · 2026-11-26 · 本手册替代 26.04 路线（26.04 的客机驱动在内核 7.0 上编译失败）· 不做生产设计</div>
+</header>
+
+<div class="container">
+
+<section class="section" id="status">
+  <div class="section-header">当前状态</div>
+  <div class="section-content">
+    <table>
+      <thead><tr><th>项目</th><th>当前</th><th>状态</th></tr></thead>
+      <tbody>
+        <tr><td>ESXi / vSphere 许可</td><td>ESXi 8.0.3，vSphere 8 Enterprise Plus</td><td><span class="badge badge-ok">完成</span></td></tr>
+        <tr><td>P40 直通释放</td><td><code>0000:02:00.0</code> 的 <code>pcipassthru list</code> 为 <code>false</code></td><td><span class="badge badge-ok">完成</span></td></tr>
+        <tr><td>ConnectX-4 Lx 直通</td><td><code>0000:01:00.0</code> / <code>.1</code> 保持 true</td><td><span class="badge badge-ok">保持</span></td></tr>
+        <tr><td>vGPU 主机驱动（ESXi）</td><td>535.261.04 + daemon 535.230.02，<code>nvidia-smi</code> 可见 P40</td><td><span class="badge badge-ok">完成</span></td></tr>
+        <tr><td>License Server（DLS 3.1.10）</td><td><code>192.168.50.169</code>，license server <code>huguang_vgpu_pool</code> ENABLED</td><td><span class="badge badge-ok">完成</span></td></tr>
+        <tr><td>Client Configuration Token</td><td>已下载 <code>client_configuration_token_11-24-2026-18-37-22.tok</code>（内容保密）</td><td><span class="badge badge-ok">完成</span></td></tr>
+        <tr><td>Ubuntu1 系统</td><td>24.04.4，内核 6.8.0-151-generic（GA），gcc 13.3.0 与内核一致</td><td><span class="badge badge-ok">完成</span></td></tr>
+        <tr><td>Ubuntu2 系统</td><td>24.04.4，内核 6.8.0-151-generic，doca-networking 3.6.0 已装，DKMS 通过，<code>mlx5_0</code> PORT_ACTIVE</td><td><span class="badge badge-ok">完成</span></td></tr>
+        <tr><td>DOCA 3.6 doca-networking（ConnectX-4 Lx）</td><td>ubuntu1 已装；DKMS 模块全部 installed；<code>mlx5_0</code> PORT_ACTIVE</td><td><span class="badge badge-ok">完成（ubuntu1）</span></td></tr>
+        <tr><td>网卡固件</td><td>两台均为 14.30.1004，Lenovo OEM（PSID LNV2420110034），无匹配的通用镜像，<strong>不升级</strong></td><td><span class="badge badge-ok">已确认</span></td></tr>
+        <tr><td>RoCE 基线（26.04 对照）</td><td><code>ib_write_bw</code> 24.49 Gb/s，与 26.04 基线一致（GID 3，MTU 4096）</td><td><span class="badge badge-ok">通过</span></td></tr>
+        <tr><td>vGPU 客机驱动 535.261.03</td><td>26.04 编译失败；24.04 两台均已装（DKMS installed）</td><td><span class="badge badge-ok">已完成</span></td></tr>
+        <tr><td>CUDA 12.9 / NCCL</td><td>两台已装：精简 CUDA 12.9 包（apt）、NCCL 2.32.7+cuda12.9、OpenMPI、nccl-tests</td><td><span class="badge badge-ok">已完成</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section" id="goal">
+  <div class="section-header">目标与选型</div>
+  <div class="section-content">
+    <h3>目标</h3>
+    <ul>
+      <li>两台 24.04 虚机各挂一块 P40-12Q，<code>nvidia-smi</code> 显示约 12 GB 且 Licensed。</li>
+      <li>两台都能跑 CUDA 12.9 的 deviceQuery 和 bandwidthTest。</li>
+      <li>RoCE 点对点 <code>ib_write_bw</code> 不退化（对照 26.04 上实测的 24.49 Gb/s，约 25G 线速的 98%）。</li>
+      <li>尝试两机 NCCL（实验性，见第 10 节）。</li>
+    </ul>
+    <h3>选型和理由</h3>
+    <table>
+      <thead><tr><th>项目</th><th>选择</th><th>理由</th></tr></thead>
+      <tbody>
+        <tr><td>系统</td><td>Ubuntu 24.04.4 Server，GA 内核 6.8</td><td>vGPU 16.11 客机官方支持 24.04；DOCA 3.6 支持矩阵里 24.04 只写到 x≤4，测试内核是 6.8 和 6.14-HWE；BlueField 默认系统也是 24.04</td></tr>
+        <tr><td>内核</td><td>GA 6.8，<strong>不装 HWE</strong></td><td>535 系列客机驱动较老，在更新的内核上可能再次编译失败（26.04 的 7.0 已经证明）</td></tr>
+        <tr><td>网卡驱动</td><td>DOCA-Host 3.6（<code>doca-networking</code>）</td><td>为将来扩展到 DPU 做准备。ConnectX-4 Lx 的最后支持版本是 DOCA 3.6（LTS，3 年），DOCA 4.0 起不再支持</td></tr>
+        <tr><td>CUDA</td><td>12.9</td><td>P40 是 Pascal（sm_61），CUDA 13.0 起不再支持</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box warning"><strong>将来的限制：</strong>DOCA 4.0 不支持 ConnectX-4 Lx。如果以后要在同一台主机上同时用 BlueField-3 和这块 ConnectX-4 Lx，要先确认 DOCA 版本兼容性。本实验用 3.6 LTS 没有问题。</div>
+  </div>
+</section>
+
+<section class="section" id="s1">
+  <div class="section-header">1. 已完成的前置（沿用，不重做）</div>
+  <div class="section-content">
+    <p>下面这些步骤与客机系统无关，已经在 26.04 路线里完成，这里只列结果。详细步骤和截图见 <code>P40-vGPU-Ubuntu2604-Manual.html</code> 的第 1–3 节。</p>
+    <table>
+      <thead><tr><th>项目</th><th>结果</th></tr></thead>
+      <tbody>
+        <tr><td>NVIDIA 账号与评估授权</td><td>RTX Virtual Workstation-5.0，128 CCU，2026-11-24 至 2027-02-22</td></tr>
+        <tr><td>vGPU 16.11 软件包</td><td>主机驱动 <code>NVD-VGPU-800_535.261.04-1OEM.800.1.0.20613240.zip</code>，守护进程 <code>nvd-gpu-mgmt-daemon_535.230.02-0.0.0000_24467933.zip</code>，客机驱动 <code>NVIDIA-Linux-x86_64-535.261.03-grid.run</code></td></tr>
+        <tr><td>ESXi 主机驱动</td><td>两个 VIB 已安装并重启，<code>nvidia-smi</code> 显示 Tesla P40（24 GB）</td></tr>
+        <tr><td>DLS 3.1.10</td><td><code>http://192.168.50.169/</code>，静态 IP，重启保持；license server <code>huguang_vgpu_pool</code> 为 ENABLED，Install Status INSTALLED；443 已通（Mac 上 <code>HTTP/2 200</code>）</td></tr>
+        <tr><td>Client Configuration Token</td><td>在 DLS 的 ACTIONS → Generate client config token 生成，IPv4 <code>192.168.50.169</code>，端口 443</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box"><strong>注意：</strong>token 文件是客机用的凭据，不要贴进聊天、手册或截图。重装虚机前先在 Mac 的 <code>~/Downloads</code> 里确认它还在，后面要重新上传。</div>
+  </div>
+</section>
+
+<section class="section" id="s2">
+  <div class="section-header">2. 下载 ISO 并原地重装 Ubuntu1 / Ubuntu2</div>
+  <div class="section-content">
+    <h3>2.1 下载 ISO</h3>
+    <table>
+      <thead><tr><th>来源</th><th>链接</th></tr></thead>
+      <tbody>
+        <tr><td>官方</td><td><a href="https://releases.ubuntu.com/24.04/ubuntu-24.04.4-live-server-amd64.iso">https://releases.ubuntu.com/24.04/ubuntu-24.04.4-live-server-amd64.iso</a>（3.2 GB）</td></tr>
+        <tr><td>清华镜像</td><td><a href="https://mirrors.tuna.tsinghua.edu.cn/ubuntu-releases/24.04/ubuntu-24.04.4-live-server-amd64.iso">https://mirrors.tuna.tsinghua.edu.cn/ubuntu-releases/24.04/ubuntu-24.04.4-live-server-amd64.iso</a></td></tr>
+      </tbody>
+    </table>
+    <div class="info-box warning"><strong>为什么是 24.04.4，不是最新的 24.04.5：</strong>DOCA 3.6 的支持矩阵里 24.04 只写到 24.04.x（x≤4）。要装 Server 版（默认 GA 内核 6.8），不要装 Desktop 版（会带更新的 HWE 内核）。</div>
+
+    <h3>2.2 上传 ISO 到 ESXi datastore</h3>
+    <p>在 ESXi Host Client 里：Storage → Datastores → SSD1 → Datastore browser，把 ISO 传到 <code>Installer/</code> 目录（和 vGPU 驱动放在同一处）。</p>
+
+    <h3>2.3 重装前先检查虚机配置</h3>
+    <p>原地重装就是在同一台虚机里换系统，虚机配置不动。只做检查，<strong>不要删除 ConnectX 的直通设备</strong>。</p>
+    <table>
+      <thead><tr><th>检查项</th><th>要求</th></tr></thead>
+      <tbody>
+        <tr><td>PCI 设备</td><td>仍然挂着 ConnectX-4 Lx 的一个 PF（Ubuntu1 用 Port0，Ubuntu2 用 Port1）</td></tr>
+        <tr><td>内存</td><td>已 <strong>Reserve all guest memory</strong>（直通需要，之后 vGPU 也需要）</td></tr>
+        <tr><td>Firmware</td><td>EFI，Enable UEFI secure boot 保持取消勾选</td></tr>
+        <tr><td>管理网卡</td><td>VMXNET3，连管理端口组（对应 <code>ens34</code>）</td></tr>
+        <tr><td>CD/DVD 驱动器</td><td>Datastore ISO file → 选 24.04.4 的 ISO，勾选 Connect At Power On</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box warning"><strong>重装会清掉系统盘。</strong>26.04 上的 RoCE 配置值都记在本手册第 4 节，不需要保留旧系统里的文件。如果家目录里有想留的东西，先 <code>scp</code> 到 Mac。</div>
+
+    <h3>2.4 安装器关键选项</h3>
+    <table>
+      <thead><tr><th>页面</th><th>选择</th></tr></thead>
+      <tbody>
+        <tr><td>Installation type</td><td>Ubuntu Server（不要选 minimized）</td></tr>
+        <tr><td>Network</td><td><code>ens34</code>（VMXNET3）设成静态：Ubuntu1 <code>192.168.50.89/24</code>，Ubuntu2 <code>192.168.50.68/24</code>；网关 <code>192.168.50.1</code>；DNS <code>192.168.50.1</code>。ConnectX 那块网卡（<code>ens64np0</code> / <code>ens64np1</code>）<strong>不配置</strong>，留在后面用 netplan 配</td></tr>
+        <tr><td>Mirror</td><td><code>https://mirrors.tuna.tsinghua.edu.cn/ubuntu</code></td></tr>
+        <tr><td>Storage</td><td>Use an entire disk（会覆盖旧系统）</td></tr>
+        <tr><td>Profile</td><td>Your name 随意；server name：<code>ubuntu1</code> / <code>ubuntu2</code>；用户名 <code>lintao</code></td></tr>
+        <tr><td>SSH</td><td>勾选 Install OpenSSH server</td></tr>
+        <tr><td>Featured snaps</td><td>全部不选</td></tr>
+      </tbody>
+    </table>
+
+    <h3>2.5 装完后</h3>
+    <ol>
+      <li>安装器提示 Reboot 时，先在 vSphere 里把 ISO 断开（Disconnect），再回车重启。</li>
+      <li>从 Mac 用 SSH 登录：<code>ssh lintao@192.168.50.89</code>（Ubuntu2 用 <code>192.168.50.68</code>）。</li>
+      <li>确认版本和内核：
+        <pre><code>lsb_release -a
+uname -r</code></pre>
+        应为 Ubuntu 24.04.4，内核 <code>6.8.0-xx-generic</code>。
+      </li>
+      <li>两台都做完，再往下。</li>
+    </ol>
+  </div>
+</section>
+
+<section class="section" id="s3">
+  <div class="section-header">3. 基础系统与内核</div>
+  <div class="section-content">
+    <h3>3.1 更新软件源，装基础工具</h3>
+    <pre><code>sudo apt update
+sudo apt install -y build-essential dkms linux-headers-$(uname -r) pciutils ethtool iperf3 curl wget git</code></pre>
+    <div class="info-box warning"><strong>先不要装 Ubuntu 自带的 <code>rdma-core</code>、<code>perftest</code>、<code>ibverbs-utils</code>：</strong>它们会和下一节 DOCA 里同名的包冲突。RDMA 和 perftest 全部由 DOCA 提供。</div>
+
+    <h3>3.2 确认没有装 HWE 内核</h3>
+    <pre><code>dpkg -l | grep -E 'linux-(generic|image)'
+uname -r</code></pre>
+    <p>应当只有 <code>linux-generic</code>，没有 <code>linux-generic-hwe-24.04</code>。如果有，卸载它，并按 GA 内核重启。</p>
+
+    <h3>3.3 升级策略</h3>
+    <ul>
+      <li>系统更新前，先记录 <code>uname -r</code>。</li>
+      <li>如果更新带来新内核，DKMS 会为新内核重新编译 DOCA 和 vGPU 驱动，编译失败的风险不为零。</li>
+      <li>需要稳定时，可选：<code>sudo apt-mark hold linux-image-generic linux-headers-generic linux-generic</code>（暂停内核更新）。</li>
+    </ul>
+  </div>
+</section>
+
+<section class="section" id="s4">
+  <div class="section-header">4. 双平面网络（netplan）</div>
+  <div class="section-content">
+    <p>规则：管理口 <code>ens34</code>（VMXNET3）走默认路由和 SSH；RoCE 数据口（mlx5）只配 <code>192.168.20.x</code>，<strong>不写默认路由</strong>。</p>
+    <h3>4.1 先确认接口名</h3>
+    <pre><code>ip -br link
+ethtool -i ens34          # driver: vmxnet3  ← 管理口
+ethtool -i ens64np0       # driver: mlx5_core ← 数据口（Ubuntu2 是 ens64np1，名字以实际为准）</code></pre>
+    <h3>4.2 Ubuntu1：<code>/etc/netplan/01-lab.yaml</code></h3>
+    <pre><code>network:
+  version: 2
+  ethernets:
+    ens34:
+      addresses: [192.168.50.89/24]
+      routes:
+        - to: default
+          via: 192.168.50.1
+      nameservers:
+        addresses: [192.168.50.1]
+    ens64np0:
+      addresses: [192.168.20.11/24]
+      mtu: 9000
+      # 故意不写默认路由</code></pre>
+    <h3>4.3 Ubuntu2</h3>
+    <table>
+      <thead><tr><th>项目</th><th>Ubuntu1</th><th>Ubuntu2</th></tr></thead>
+      <tbody>
+        <tr><td>管理口地址</td><td><code>192.168.50.89/24</code></td><td><code>192.168.50.68/24</code></td></tr>
+        <tr><td>数据口名字</td><td><code>ens64np0</code></td><td><code>ens64np1</code></td></tr>
+        <tr><td>数据口地址</td><td><code>192.168.20.11/24</code></td><td><code>192.168.20.12/24</code></td></tr>
+        <tr><td>数据口 MTU</td><td colspan="2">9000</td></tr>
+      </tbody>
+    </table>
+    <h3>4.4 应用</h3>
+    <pre><code># 安装器生成的 cloud-init 配置会和我们的 yaml 冲突，先挪走
+sudo mv /etc/netplan/50-cloud-init.yaml /root/ 2&gt;/dev/null
+sudo chmod 600 /etc/netplan/01-lab.yaml
+sudo netplan apply
+ip route                   # default 只能经由 ens34
+ip -br addr
+ping -c 2 192.168.20.12    # 在 Ubuntu1 上，对端数据口</code></pre>
+    <div class="info-box"><strong>MTU 9000 的验证：</strong><code>ping -M do -s 8972 192.168.20.12</code>（8972 + 28 = 9000）能通，说明两端和链路的 MTU 一致。</div>
+    <div class="info-box warning"><strong>数据口名字可能不同：</strong>26.04 上是 <code>ens64np0</code> / <code>ens64np1</code>，24.04 上以 <code>ip -br link</code> 的实际输出为准。如果不同，把 yaml 里的名字改成实际值。</div>
+  </div>
+</section>
+
+<section class="section" id="s5">
+  <div class="section-header">5. 安装 DOCA 3.6（ConnectX-4 Lx）</div>
+  <div class="section-content">
+    <h3>5.1 选哪个 profile</h3>
+    <table>
+      <thead><tr><th>Profile</th><th>适用</th></tr></thead>
+      <tbody>
+        <tr><td><code>doca-networking</code></td><td><strong>本实验选这个。</strong>NVIDIA 对 ConnectX 的推荐。包含 MLNX_OFED、DOCA Core、DOCA Perftest（<code>ib_write_bw</code>）、OVS-DOCA、DOCA Flow 等</td></tr>
+        <tr><td><code>doca-roce</code></td><td>只做 RoCE：rdma-core、mlnx-tools、mlnx-ofa_kernel、perftest。更小，但以后扩展要再装</td></tr>
+        <tr><td><code>doca-ofed</code></td><td>只有驱动和工具，没有 DOCA 用户态组件，不适合扩展</td></tr>
+        <tr><td><code>doca-all</code></td><td>面向 BlueField DPU，以及 ConnectX 与 BlueField 混用的环境。等以后真加了 DPU 再换</td></tr>
+      </tbody>
+    </table>
+    <p>NVIDIA 文档明确：ConnectX 不能使用 DPA 等 DPU 专用库，所以选 <code>doca-all</code> 对我们没有额外好处。</p>
+
+    <h3>5.2 下载页选项（逐项点选）</h3>
+    <p>打开 <a href="https://developer.nvidia.com/doca-downloads">https://developer.nvidia.com/doca-downloads</a>（DOCA 3.6.0），按下表顺序选择。选中的按钮颜色会变深，不支持的组合会被隐藏。</p>
+    <table>
+      <thead><tr><th>#</th><th>页面项目</th><th>选择</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>Host or BlueField</td><td><strong>Host-Server</strong></td><td>网卡装在服务器上，不是 BlueField</td></tr>
+        <tr><td>2</td><td>Deployment Package</td><td><strong>DOCA-Host</strong></td><td>不选 CX-Firmware（固件包，本步不装）</td></tr>
+        <tr><td>3</td><td>Operating System</td><td><strong>Linux</strong></td><td>不选 Windows</td></tr>
+        <tr><td>4</td><td>Architecture</td><td><strong>x86_64</strong></td><td>不选 arm64 和 ppc64le</td></tr>
+        <tr><td>5</td><td>Profile</td><td><strong>doca-networking</strong></td><td>见 5.1</td></tr>
+        <tr><td>6</td><td>Distribution</td><td><strong>Ubuntu</strong></td><td>不选 Debian、RHEL 等</td></tr>
+        <tr><td>7</td><td>Version</td><td><strong>24.04</strong></td><td><strong>不选 26.04 和 22.04</strong>，本实验是 24.04.4</td></tr>
+        <tr><td>8</td><td>Installer Type</td><td><strong>deb (local)</strong></td><td><strong>不选 deb (online)</strong>。online 是给升级用的在线仓库，首次安装不用</td></tr>
+      </tbody>
+    </table>
+
+    <figure>
+      <img class="shot" src="screenshots/doca-01-downloads-platform.png" alt="DOCA 3.6.0 下载页：Host-Server、DOCA-Host、Linux、x86_64、doca-networking">
+      <figcaption>图 5-1：第 1–5 项（Host-Server、DOCA-Host、Linux、x86_64、Profile）。图中 Profile 选的是 doca-all，我们要改成 <strong>doca-networking</strong>。</figcaption>
+    </figure>
+    <figure>
+      <img class="shot" src="screenshots/doca-02-downloads-distro-installer.png" alt="DOCA 3.6.0 下载页：Ubuntu、24.04、deb (local)">
+      <figcaption>图 5-2：第 6–8 项（Distribution 选 Ubuntu，Version 选 24.04，Installer Type 选 deb (local)）。图中 Profile 同样是 doca-all，安装时请改成 doca-networking。</figcaption>
+    </figure>
+
+    <div class="info-box warning"><strong>注意：</strong>截图里 Profile 高亮的是 <code>doca-all</code>，只是页面的默认显示。我们要选的是 <code>doca-networking</code>，两张图都是按这个标准来对照的。下载页的 Profile 只决定下载哪一套仓库，安装时还要再 <code>apt install</code> 一次，见 5.3。</div>
+
+    <h3>5.3 安装命令</h3>
+    <ol>
+      <li>在 ubuntu1 或 ubuntu2 上，把下载的 local repo 文件放到家目录 <code>~</code>：可以用 FileZilla 上传，也可以在虚机上 <code>wget</code>。</li>
+      <li>装仓库包，并更新 apt 索引。实际文件名为 <code>doca-host_3.6.0-070000-26.10-ubuntu2404_amd64.deb</code>（约 811 MB，ubuntu1 上已验证）。也可以在 ubuntu1 上直接 <code>wget</code> 下载页给出的链接，不必用 FileZilla：
+        <pre><code>cd ~
+ls -lh doca-host_*.deb
+sudo dpkg -i doca-host_3.6.0-070000-26.10-ubuntu2404_amd64.deb
+sudo apt-get update</code></pre>
+      </li>
+      <li>安装 profile（<strong>只装 doca-networking</strong>）：
+        <pre><code>sudo apt install -y doca-networking</code></pre>
+      </li>
+    </ol>
+    <div class="info-box warning"><strong>5.3 之后：先查固件版本，再决定要不要装 <code>mlnx-fw-updater</code></strong>
+      <div class="info-box warning"><strong>ubuntu1 实测结果（2026-11-26）：</strong><code>mst status</code> 显示 <code>ConnectX4LX /dev/mst/mt4117_pciconf0 03:00.0 → mlx5_0 → net-ens64np0</code>。<code>mlxfwmanager</code> 显示：PSID <code>LNV2420110034</code>，Part Number <code>01GR252_Ax</code>，这是 <strong>Lenovo OEM 版</strong>网卡；FW <strong>14.30.1004</strong>；Available <strong>N/A</strong>，Status <strong>No matching image found</strong>。这说明 NVIDIA 的通用固件镜像与这张卡的 PSID 不匹配，<strong>不要用通用的 14.32.1912 镜像强刷</strong>。结论：这张卡暂时保持 14.30.1004，不升级。如果将来要升级，只能去 Lenovo 支持站找 01GR252 对应的固件。</div>
+      <p>NVIDIA 文档把 <code>mlnx-fw-updater</code> 列为 DOCA 安装的第 5 步，作用是<strong>更新网卡固件</strong>。文档没有写清楚安装这个包是否会直接刷写固件，所以先查版本：</p>
+      <pre><code>sudo mst start
+sudo mst status -v
+sudo mlxfwmanager --query</code></pre>
+      <table>
+        <thead><tr><th>查询结果</th><th>处理</th></tr></thead>
+        <tbody>
+          <tr><td><code>Current</code> FW 为 <strong>14.32.1912</strong>，<code>Up to date</code></td><td>不升级，<strong>跳过</strong> <code>mlnx-fw-updater</code></td></tr>
+          <tr><td><code>Current</code> 比 14.32.1912 旧</td><td>建议升级到 14.32.1912（DOCA 3.6 自带版本，发布说明里有安全和稳定性修复）。升级前先给两台虚机打 vSphere 快照，再单独处理</td></tr>
+          <tr><td><code>Update required</code>，但不想升级</td><td>可以不升级。固件版本变化后，RoCE 基线要重新测（见第 6 节）</td></tr>
+        </tbody>
+      </table>
+      <p>DOCA 3.6 自带的 ConnectX-4 Lx 固件版本是 <strong>14.32.1912</strong>。升级到这个版本后需要重启。该版本开始使用 Microsoft UEFI CA 2023 证书，我们的虚机是 EFI 且关闭 Secure Boot，不受影响。</p>
+    </div>
+
+    <h3>5.4 安装前检查</h3>
+    <p>DOCA 文档要求：安装时要有与当前内核匹配的内核头文件，并且 gcc 版本要和内核编译时用的一致。开始前先看一遍：</p>
+    <pre><code>uname -r                         # 应为 6.8.0-xx-generic
+ls /lib/modules/$(uname -r)/build   # 目录必须存在（内核头文件）
+gcc --version | head -1
+cat /proc/version                # 末尾会显示内核编译用的 gcc 版本</code></pre>
+    <p>如果 <code>/proc/version</code> 里的 gcc 版本和 <code>gcc --version</code> 的主版本不一致，先不要装 DOCA，把输出发给我。</p>
+
+    <h3>5.5 加载驱动，初始化 MST</h3>
+    <pre><code>sudo /etc/init.d/openibd restart
+sudo mst restart
+lsmod | grep mlx5</code></pre>
+    <p>如果 <code>openibd</code> 或 <code>mst</code> 报错，或者 <code>lsmod</code> 里没有 mlx5 模块，就重启一次：<code>sudo reboot</code>，然后重新执行 5.6 的验证。</p>
+
+    <h3>5.6 DKMS 编译说明</h3>
+    <ul>
+      <li>DOCA 3.6 文档说明：仓库里不再提供预编译的内核驱动，模块在本机用 DKMS 从源码编译。</li>
+      <li>之后每次内核升级，DKMS 都会用新内核头文件重新编译。编译失败时，网卡驱动会在重启后失效。</li>
+    </ul>
+
+    <h3>5.7 验证 DOCA 驱动</h3>
+    <pre><code>dkms status
+modinfo mlx5_core | grep -E 'filename|version'
+dpkg -l | grep -E "doca|mlnx-ofed|kernel-mft" | awk '{print $2, $3}'
+lsmod | grep mlx5
+ls /sys/class/infiniband</code></pre>
+    <table>
+      <thead><tr><th>检查项</th><th>通过标准</th></tr></thead>
+      <tbody>
+        <tr><td><code>dkms status</code></td><td>能看到 mlnx-ofa_kernel 之类的模块，状态 installed</td></tr>
+        <tr><td><code>modinfo mlx5_core</code></td><td><code>filename</code> 在 <code>/lib/modules/.../updates/dkms/</code> 下（说明用的是 DOCA 编译的，不是内核自带的）</td></tr>
+        <tr><td><code>dpkg -l | grep -E "doca|mlnx-ofed|kernel-mft"</code></td><td>能看到 <code>doca-networking</code>、<code>mlnx-ofed-kernel</code>、<code>kernel-mft-dkms</code> 等包，版本号与安装的 DOCA 3.6 一致。<strong>注意：</strong>DOCA 3.6 已删除 <code>ofed_info</code>，不要用它检查版本</td></tr>
+        <tr><td><code>/sys/class/infiniband</code></td><td>有一个 RDMA 设备。DOCA 3.6 下实测为 <code>mlx5_0</code>（ubuntu1），以实际为准</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box error"><strong>如果 DKMS 编译失败：</strong>回退方案是不用 DOCA，改用 Ubuntu 自带的内核 <code>mlx5_core</code>（我们在 26.04 上已验证过 RoCE 可用）。先把 <code>sudo journalctl -n 100</code> 和 <code>/var/lib/dkms/*/build/make.log</code> 的末尾发给我，再决定。</div>
+  </div>
+</section>
+
+<section class="section" id="s6">
+  <div class="section-header">6. 验证 RoCE</div>
+  <div class="section-content">
+    <h3>6.1 设备和 GID</h3>
+    <pre><code>DEV=$(ls /sys/class/infiniband | head -1); echo $DEV
+rdma link show
+ibv_devinfo -d $DEV | grep -E 'state|active_mtu|link_layer'
+for i in 0 1 2 3; do echo -n "GID[$i] "; cat /sys/class/infiniband/$DEV/ports/1/gids/$i; done
+for i in 0 1 2 3; do echo -n "type[$i] "; cat /sys/class/infiniband/$DEV/ports/1/gid_attrs/types/$i 2&gt;/dev/null; done</code></pre>
+    <ul>
+      <li><code>state: PORT_ACTIVE</code>，<code>link_layer: Ethernet</code>。</li>
+      <li><code>active_mtu</code>：数据口 MTU 9000 时，RDMA 路径 MTU 自动是 4096（RDMA 只有 256 到 4096 几档）。</li>
+      <li>GID 索引：26.04 上 index 3 是 <strong>RoCE v2、IPv4 映射</strong>。24.04 上<strong>必须在每台虚机上重新核对</strong>，以 <code>type</code> 输出为准，不要照抄。</li>
+    </ul>
+
+    <h3>6.2 带宽测试</h3>
+    <p>先在 Ubuntu1 开服务端，再在 Ubuntu2 跑客户端（把 <code>-d</code> 后面换成实际设备名，<code>-x</code> 后面换成 RoCE v2 的 GID 索引）：</p>
+    <pre><code># Ubuntu1（服务端）
+ib_write_bw -d mlx5_0 -x 3 -F --report_gbits
+
+# Ubuntu2（客户端，填 Ubuntu1 的数据面 IP）
+ib_write_bw -d mlx5_0 -x 3 -F --report_gbits 192.168.20.11</code></pre>
+    <table>
+      <thead><tr><th>对照</th><th>数值</th></tr></thead>
+      <tbody>
+        <tr><td>26.04 实测（内核 mlx5 + 官方 perftest）</td><td>24.49 Gb/s（25G 线速约 98%）</td></tr>
+        <tr><td>24.04 + DOCA 预期</td><td>应该相近。明显偏低时，先查 MTU、GID 索引和 PCIe 带宽</td></tr>
+      </tbody>
+    </table>
+    <p>这个数值作为基线，后面挂上 vGPU 之后要再测一遍，确认没有退化（第 11 节）。</p>
+    <div class="info-box success"><strong>24.49 Gb/s（2026-11-26 实测）：</strong>与 26.04 基线完全一致。
+      ubuntu1 为服务端（<code>mlx5_0</code>，GID 3，远端 <code>192.168.20.12</code>），ubuntu2 为客户端，
+      <code>Mtu 4096[B]</code>，<code>Link type: Ethernet</code>，<code>Number of qps: 1</code>，65536 字节 × 5000 次。
+      当前固件 14.30.1004，未升级（见 5.3）。</div>
+    
+  </div>
+</section>
+
+<section class="section" id="s7">
+  <div class="section-header">7. vGPU 客机驱动</div>
+  <div class="section-content">
+    <h3>7.1 把文件传到两台虚机</h3>
+    <p>用 FileZilla（SFTP）传到家目录 <code>~</code>（不需要 <code>/tmp</code>）：</p>
+    <ul>
+      <li><code>NVIDIA-Linux-x86_64-535.261.03-grid.run</code>（347 MB，在 <code>NVIDIA-GRID-vSphere-8.0-535.261.04-535.261.03-539.41/Guest_Drivers/</code>）</li>
+      <li><code>client_configuration_token_*.tok</code>（在 Mac 的 <code>~/Downloads</code>）</li>
+    </ul>
+    <pre><code>ls -lh ~/NVIDIA-Linux-x86_64-535.261.03-grid.run ~/client_configuration_token_*.tok</code></pre>
+
+    <h3>7.2 放置 token</h3>
+    <pre><code>sudo mkdir -p /etc/nvidia/ClientConfigToken
+sudo cp ~/client_configuration_token_*.tok /etc/nvidia/ClientConfigToken/
+sudo chmod 744 /etc/nvidia/ClientConfigToken/*.tok
+ls -l /etc/nvidia/ClientConfigToken/</code></pre>
+
+    <h3>7.3 安装客机驱动</h3>
+    <pre><code>sudo sh ~/NVIDIA-Linux-x86_64-535.261.03-grid.run --dkms</code></pre>
+    <table>
+      <thead><tr><th>提示</th><th>处理</th></tr></thead>
+      <tbody>
+        <tr><td>WARNING: You do not appear to have an NVIDIA GPU supported...</td><td>选 OK。正常，虚机还没挂 vGPU</td></tr>
+        <tr><td>An alternate method of installing the NVIDIA driver was detected</td><td>先 Abort，运行 <code>dpkg -l | grep -i nvidia</code> 确认没有 <code>nvidia-driver-*</code> 或 <code>nvidia-dkms-*</code> 包（只有固件包可以忽略），再重跑并选 Continue installation</td></tr>
+        <tr><td>32-bit compatibility libraries</td><td>No</td></tr>
+        <tr><td>WARNING: Unable to find a suitable destination to install 32-bit compatibility libraries</td><td>可以忽略。Ubuntu 默认没有装 i386 多架构支持，只影响 32 位程序。本实验的 CUDA 程序都是 64 位，不受影响。以后需要时再执行 <code>sudo dpkg --add-architecture i386</code>，并用 <code>--compat32-libdir</code> 重装驱动</td></tr>
+        <tr><td>WARNING: This NVIDIA driver package includes Vulkan components, but no Vulkan ICD loader was detected</td><td>可以忽略。只影响 Vulkan 图形程序，CUDA 和 vGPU 许可不受影响。以后需要时执行 <code>sudo apt install -y libvulkan1</code></td></tr>
+        <tr><td>Would you like to register the kernel module sources with DKMS?</td><td><strong>Yes</strong>。让 DKMS 记录源码，内核升级后自动重新编译 nvidia 模块。与 DOCA 驱动的做法一致。安装完成后 <code>dkms status</code> 应显示 <code>nvidia/535.261.03</code> installed</td></tr>
+        <tr><td>nvidia-xconfig</td><td>No（服务器没有图形界面）</td></tr>
+        <tr><td>WARNING: nvidia-installer was forced to guess the X library path …</td><td>可以忽略。没装 X.Org SDK（pkg-config），驱动仍会安装。只影响 X 下的 OpenGL 驱动，本实验只跑 CUDA，不受影响。以后装图形界面再补 <code>pkg-config</code> 和 X SDK 并重装驱动</td></tr>
+      </tbody>
+    </table>
+
+    <h3>7.4 安装后检查</h3>
+    <pre><code>dkms status
+sudo dmesg | grep -i nvidia | tail -20
+nvidia-smi</code></pre>
+    <p>这时 <code>nvidia-smi</code> 报 <code>NVIDIA-SMI has failed because it couldn't communicate with the NVIDIA driver</code> 是正常的。原因是虚机还没挂 vGPU，系统里没有 NVIDIA 设备，nvidia 内核模块不会加载，<code>lsmod | grep nvidia</code> 没有输出。挂上 P40-12Q 之后模块会自动加载。<code>lspci | grep -i nvidia</code> 应该没有输出；<code>dmesg</code> 里应有 "No NVIDIA GPU found" 之类的信息。dkms status 里 nvidia 模块 installed 才是这一步的通过标准。</p>
+    <div class="info-box error"><strong>如果编译失败：</strong>把 <code>sudo grep -n -i -E "error|unsupported|undefined|implicit" /var/log/nvidia-installer.log | tail -30</code> 的输出发给我。26.04 上失败的原因是内核 7.0 的 API 变化，在 24.04 的 6.8 内核上不应出现。</div>
+
+    <h3>7.5 禁用 nouveau（必做，在挂 vGPU 之前完成）</h3>
+    <p>驱动安装时虚机里还没有 NVIDIA 设备，nouveau 没被加载，安装器也就不会提示创建黑名单文件。挂上 vGPU 后第一次开机，nouveau 会先探测这块 GPU 并失败，留下被释放的 MSI 数据。随后 nvidia 驱动接手，可能出现 <code>msi_device_data_release</code> 的 WARNING、<code>Failed to enable MSI</code>，严重时 <code>Oops: unable to handle page fault</code>，<code>nvidia-smi</code> 卡在 D 状态（2026-12-07 在 ubuntu2 上实际遇到）。两台虚机都要做：</p>
+    <pre><code>sudo tee /etc/modprobe.d/blacklist-nouveau.conf &lt;&lt;'EOF'
+blacklist nouveau
+options nouveau modeset=0
+EOF
+sudo update-initramfs -u
+sudo reboot</code></pre>
+    <p>验证：<code>lsmod | grep nouveau</code> 无输出；<code>sudo dmesg | grep -i -E 'WARNING|BUG:|nvrm'</code> 里没有 MSI 相关 WARNING 和 Oops。</p>
+  </div>
+</section>
+
+<section class="section" id="s8">
+  <div class="section-header">8. 挂 vGPU 与许可</div>
+  <div class="section-content">
+    <h3>8.1 给两台虚机各挂一个 P40-12Q</h3>
+    <div class="info-box warning"><strong>先在 ESXi 宿主机上确认（否则虚机下拉框里没有 NVIDIA GRID vGPU）：</strong>
+      <p>单机 ESXi Host Client 没有 Graphics 页面，图形模式要在 SSH 里用 <code>esxcli</code> 设置。Host Client 的 Manage → Hardware → PCI Devices 只用来确认直通状态。</p>
+      <ol>
+        <li>Manage → Hardware → <strong>PCI Devices</strong>，确认 P40（02:00.0）的 Passthrough 为 <strong>Disabled</strong>（2026-12-07 已确认）。ConnectX-4 Lx（01:00.0 / 01:00.1）保持 <strong>Active</strong>。</li>
+        <li>SSH 登录 ESXi（<code>root@192.168.50.250</code>），两台虚机确认已关机，然后执行：<pre><code>esxcli graphics device list
+esxcli graphics host get
+esxcli graphics host set --default-type Shared
+esxcli graphics device set --device-id 0000:03:00.0 --type Shared
+esxcli graphics device set --device-id 0000:02:00.0 --type SharedPassthru
+esxcli graphics device list</code></pre>
+        注意：不要把全局默认改成 SharedPassthru，否则 AMD 核显（03:00.0）也会被改掉。全局默认保持 <code>Shared</code>，只对 P40 单独设为 <strong>SharedPassthru</strong>（即 GUI 里的 Shared Direct）。改完需要重启主机，重启后 <code>device list</code> 里 P40 应为 SharedPassthru，AMD 应为 Shared。<code>host set</code> 参数报错时执行 <code>esxcli graphics host set --help</code>。</li>
+        <li>在 Host Client 的 PCI Devices 页面点 <strong>Reboot host</strong> 重启主机，重启后执行 <code>nvidia-smi</code> 确认 P40 正常。</li>
+        <li>如果上面有改动，重启 ESXi 主机，然后在宿主机执行 <code>nvidia-smi</code> 确认 P40 正常。</li>
+      </ol>
+      完成后，虚机的 PCI device 下拉框里才会出现 NVIDIA GRID vGPU。
+    </div>
+    <ol>
+      <li>两台虚机关机。</li>
+      <li>单机 ESXi Host Client 的 VM 编辑页面没有 NVIDIA GRID vGPU 选项（已在 2026-12-07 确认），所以改用 <code>.vmx</code> 方式。先确认 ubuntu1 的 ConnectX 直通编号（本例为 <code>pciPassthru0</code>，地址 01:00.0），vGPU 用下一个空闲编号（<code>pciPassthru1</code>）。</li>
+      <li>SSH 到宿主机，执行（以 ubuntu1 为例，Vmid 103）：<pre><code>nvidia-smi vgpu -c
+echo 'pciPassthru1.present = "TRUE"' &gt;&gt; /vmfs/volumes/SSD1/ubuntu1/ubuntu1.vmx
+echo 'pciPassthru1.vgpu = "grid_p40-12q"' &gt;&gt; /vmfs/volumes/SSD1/ubuntu1/ubuntu1.vmx
+echo 'pciPassthru1.virtualDev = "vmiop"' &gt;&gt; /vmfs/volumes/SSD1/ubuntu1/ubuntu1.vmx
+grep -i pciPassthru1 /vmfs/volumes/SSD1/ubuntu1/ubuntu1.vmx
+vim-cmd vmsvc/reload 103
+vim-cmd vmsvc/power.on 103
+nvidia-smi vgpu</code></pre>
+        三行 <code>pciPassthru1</code> 都要有，少了 <code>virtualDev = "vmiop"</code> 会报 Failed to generate predicates（invalid VM configuration）。</li>
+      <li>注意：ConnectX-4 Lx 的直通设备保持不动。Memory 必须是全部预留（<code>sched.mem.pin = "TRUE"</code>）。</li>
+      <li>确认内存已 Reserve all guest memory。</li>
+      <li>保存并开机。</li>
+    </ol>
+    <div class="info-box"><strong>配置上限：</strong>P40 每块 GPU 最多切 2 个 P40-12Q，正好两台各一个。</div>
+
+    <h3>8.2 验证 vGPU 和许可</h3>
+    <pre><code>nvidia-smi
+nvidia-smi -q | grep -i -A3 'license'
+sudo systemctl status nvidia-gridd --no-pager
+sudo journalctl -u nvidia-gridd --no-pager | tail -30
+curl -k -I https://192.168.50.169/</code></pre>
+    <table>
+      <thead><tr><th>检查项</th><th>通过标准</th></tr></thead>
+      <tbody>
+        <tr><td><code>nvidia-smi</code></td><td>列出 Tesla P40 vGPU，显存约 12 GB（12288 MiB 上下）</td></tr>
+        <tr><td>License Status</td><td>Licensed（或 Acquired）</td></tr>
+        <tr><td><code>nvidia-gridd</code></td><td>active (running)，日志里有获取许可成功的记录</td></tr>
+        <tr><td>客机到 DLS 的 443</td><td><code>curl</code> 返回 <code>HTTP/2 200</code>，不是超时或拒绝</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box warning"><strong>如果显示 Unlicensed：</strong>常见原因是 <code>.tok</code> 没放对位置、权限不对、或者客机到 DLS 的 443 不通。先看 <code>nvidia-gridd</code> 的日志，把输出发给我。</div>
+
+    <h3>8.3 开机顺序与许可续期（家用主机，夜间关机）</h3>
+    <p>许可是 DLS 下发的客户端租约，有效期 24 小时，<code>nvidia-gridd</code> 在租约到期前自动续期，续期必须 DLS 在线。因此：</p>
+    <ul>
+      <li>DLS 短时间离线不影响使用：只要租约没到期，虚机里的许可仍然有效。关机一晚通常没问题。</li>
+      <li>DLS 连续离线超过一个租约周期（约 24 小时），许可到期后 vGPU 会降级，CUDA 可能停止。</li>
+      <li>推荐开机顺序：<strong>先开 dls，等它完全就绪，再开 ubuntu1 和 ubuntu2</strong>。如果 Linux 先开，<code>nvidia-gridd</code> 会在后台重试，DLS 起来后自动成功，但手动先开 DLS 更稳。</li>
+    </ul>
+    <table>
+      <thead><tr><th>顺序</th><th>虚机</th><th>等待条件</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>dls（<code>192.168.50.169</code>）</td><td>ESXi 上 <code>vim-cmd vmsvc/power.on &lt;dls Vmid&gt;</code> 成功后，等待 2 到 3 分钟；在 ubuntu1 上 <code>curl -k -I https://192.168.50.169/</code> 返回 <code>HTTP/2 200</code></td></tr>
+        <tr><td>2</td><td>ubuntu1</td><td>开机后 <code>nvidia-smi -q | grep -i license</code> 为 <code>Licensed</code></td></tr>
+        <tr><td>3</td><td>ubuntu2</td><td>同上</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box"><strong>如果 Linux 先于 DLS 开机：</strong>许可状态可能短暂显示 <code>Unlicensed (Unrestricted)</code>，这是正常的。等 DLS 就绪后执行 <code>sudo systemctl restart nvidia-gridd</code>，再检查一次许可。</div>
+  </div>
+</section>
+
+<section class="section" id="s9">
+  <div class="section-header">9. CUDA 12.9</div>
+  <div class="section-content">
+    <p>P40 是 Pascal（sm_61），CUDA 13.0 起不再支持，所以用 12.9。客机驱动 535 比 CUDA 12.9 自带的驱动旧，CUDA 12 系列支持小版本兼容（驱动 525.60.13 及以上），运行时没问题。</p>
+    <h3>9.1 下载并安装 Toolkit（不装驱动）</h3>
+    <ol>
+      <li>打开 <a href="https://developer.nvidia.com/cuda-12-9-0-download-archive">https://developer.nvidia.com/cuda-12-9-0-download-archive</a>，选 Linux → x86_64 → Ubuntu → 24.04 → <strong>runfile (local)</strong>，下载（文件名形如 <code>cuda_12.9.0_575.51.03_linux.run</code>，以页面为准）。</li>
+      <li>传到两台虚机的家目录。</li>
+      <li>只装 Toolkit，<strong>取消勾选 Driver</strong>：
+        <pre><code>sudo sh cuda_12.9.0_*_linux.run --silent --toolkit --toolkitpath=/usr/local/cuda-12.9</code></pre>
+      </li>
+      <li>环境变量：
+        <pre><code>cat &gt;&gt; ~/.bashrc &lt;&lt;'EOF'
+export PATH=/usr/local/cuda-12.9/bin:$PATH
+export LD_LIBRARY_PATH=/usr/local/cuda-12.9/lib64:$LD_LIBRARY_PATH
+EOF
+source ~/.bashrc
+nvcc --version</code></pre>
+      </li>
+    </ol>
+
+    <h3>9.2 deviceQuery 和 bandwidthTest</h3>
+    <pre><code>sudo apt install -y cmake
+git clone --depth 1 --branch v12.9 https://github.com/NVIDIA/cuda-samples.git
+cd ~/cuda-samples
+mkdir build &amp;&amp; cd build
+cmake .. -DCMAKE_CUDA_COMPILER=/usr/local/cuda-12.9/bin/nvcc -DCMAKE_CUDA_ARCHITECTURES=61 -DCMAKE_BUILD_TYPE=Release
+make -j4 deviceQuery bandwidthTest
+./Samples/1_Utilities/deviceQuery/deviceQuery
+./Samples/1_Utilities/bandwidthTest/bandwidthTest</code></pre>
+    <div class="info-box warning"><strong>说明：</strong>v12.9 的 cuda-samples 使用 CMake，没有 Makefile。编译产物在 <code>build/Samples/...</code> 下。<strong>v12.9 的 <code>1_Utilities</code> 里已经没有 bandwidthTest</strong>（只剩 deviceQuery、deviceQueryDrv、topologyQuery）。T7 的主要判据是 deviceQuery 的 <code>Result = PASS</code>；如果需要带宽数据，改用 NVIDIA 的 <code>nvbandwidth</code> 项目（待核实）。cmake 对缺少 cuBLAS、nvrtc 等库的示例报错，可以忽略。deviceQuery 里应该看到 <code>Tesla P40</code> 的 vGPU 设备，Compute Capability 6.1，<code>Result = PASS</code>。</div>
+  </div>
+</section>
+
+<section class="section" id="s10">
+  <div class="section-header">10. NCCL（两机，实验性）</div>
+  <div class="section-content">
+    <div class="info-box warning"><strong>限制：</strong>vGPU 不支持 GPUDirect RDMA，网卡不能直接读写 GPU 显存，NCCL 要设 <code>NCCL_NET_GDR_LEVEL=0</code>，数据会先经过主机内存。这个测试只验证 NCCL 能通过 RoCE 在两台虚机之间跑通，不代表性能。</div>
+    <h3>10.1 免密 SSH（走管理网）</h3>
+    <pre><code># 在 Ubuntu1 上
+ssh-keygen -t ed25519 -N '' -f ~/.ssh/id_ed25519
+ssh-copy-id lintao@192.168.50.68
+# 在 Ubuntu2 上同理，指向 192.168.50.89</code></pre>
+
+    <h3>10.2 安装 NCCL 和 OpenMPI</h3>
+    <pre><code>sudo apt install -y openmpi-bin libopenmpi-dev
+wget https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2404/x86_64/cuda-keyring_1.1-1_all.deb
+sudo dpkg -i cuda-keyring_1.1-1_all.deb
+sudo apt update
+apt-cache madison libnccl2 | head</code></pre>
+    <p>从 <code>madison</code> 输出里挑一个以 <code>+cuda12.9</code> 结尾的版本，指定版本安装：</p>
+    <pre><code>sudo apt install -y libnccl2=&lt;版本&gt;+cuda12.9 libnccl-dev=&lt;版本&gt;+cuda12.9</code></pre>
+
+    <h3>10.3 编译 nccl-tests</h3>
+    <pre><code>git clone https://github.com/NVIDIA/nccl-tests.git
+cd nccl-tests
+make MPI=1 MPI_HOME=/usr/lib/x86_64-linux-gnu/openmpi CUDA_HOME=/usr/local/cuda-12.9 \
+  NVCC_GENCODE="-gencode=arch=compute_61,code=sm_61"</code></pre>
+    <p>两台虚机上都要有一份相同路径的 <code>nccl-tests</code>（可以各编译一次）。</p>
+
+    <h3>10.4 运行</h3>
+    <pre><code># 两台都导出（控制面钉在管理口，数据面走 RoCE）
+export NCCL_SOCKET_IFNAME=ens34
+export NCCL_IB_HCA=mlx5_0           # 以 ls /sys/class/infiniband 为准
+export NCCL_IB_GID_INDEX=3           # 以 6.1 核对的 RoCE v2 索引为准
+export NCCL_IB_DISABLE=0
+export NCCL_NET_GDR_LEVEL=0
+export NCCL_DEBUG=INFO
+export NCCL_DEBUG_SUBSYS=INIT,NET,ENV
+
+# 在 Ubuntu1 上
+mpirun --host 192.168.50.89,192.168.50.68 -np 2 \
+  --mca oob_tcp_if_include ens34 --mca btl_tcp_if_include ens34 \
+  -x NCCL_SOCKET_IFNAME -x NCCL_IB_HCA -x NCCL_IB_GID_INDEX -x NCCL_IB_DISABLE \
+  -x NCCL_NET_GDR_LEVEL -x NCCL_DEBUG -x NCCL_DEBUG_SUBSYS -x PATH -x LD_LIBRARY_PATH \
+  ./build/all_reduce_perf -b 8 -e 128M -f 2 -g 1</code></pre>
+    <p>日志里应当出现 <code>NET/IB</code> 和你的 RDMA 设备名，而 bootstrap 地址是 <code>192.168.50.x</code>。如果 NCCL 用 <code>192.168.20.x</code> 做 socket，说明 <code>NCCL_SOCKET_IFNAME</code> 没生效。</p>
+
+    <h3>10.5 拓扑查看与解读（2026-12-07 ubuntu1 实测）</h3>
+    <figure style="margin:14px 0">
+      <svg viewBox="0 0 900 420" width="100%" xmlns="http://www.w3.org/2000/svg" font-family="Helvetica, Arial, sans-serif" role="img" aria-label="ESXi 虚拟拓扑图">
+        <defs>
+          <marker id="arrTopo" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#049fd9"/></marker>
+        </defs>
+        <!-- 宿主机外框 -->
+        <rect x="10" y="10" width="880" height="400" rx="8" fill="#fafbfc" stroke="#8a99a8" stroke-dasharray="6 4"/>
+        <text x="26" y="34" font-size="13" font-weight="bold" fill="#1d2b3a">ESXi 8.0.3 宿主机 · 192.168.50.250</text>
+
+        <!-- 硬件层 -->
+        <rect x="50" y="55" width="300" height="60" rx="6" fill="#e8f6fc" stroke="#049fd9" stroke-width="1.5"/>
+        <text x="200" y="80" text-anchor="middle" font-size="14" font-weight="bold" fill="#1d2b3a">Tesla P40 · 02:00.0</text>
+        <text x="200" y="100" text-anchor="middle" font-size="11" fill="#4a5a6a">vGPU Manager 535.261.04 · 切成 2 × P40-12Q</text>
+
+        <rect x="550" y="55" width="300" height="60" rx="6" fill="#e8f6fc" stroke="#049fd9" stroke-width="1.5"/>
+        <text x="700" y="80" text-anchor="middle" font-size="14" font-weight="bold" fill="#1d2b3a">ConnectX-4 Lx · 01:00.0 / 01:00.1</text>
+        <text x="700" y="100" text-anchor="middle" font-size="11" fill="#4a5a6a">PCIe 直通：每口分给一台虚机</text>
+
+        <!-- vGPU 分配（P40 → 两台虚机的 GPU） -->
+        <line x1="150" y1="115" x2="131" y2="215" stroke="#049fd9" stroke-width="2" marker-end="url(#arrTopo)"/>
+        <line x1="250" y1="115" x2="591" y2="215" stroke="#049fd9" stroke-width="2" marker-end="url(#arrTopo)"/>
+        <text x="400" y="146" font-size="11" fill="#049fd9" font-weight="bold">vGPU 实例 2</text>
+
+        <!-- 网卡直通（ConnectX → 两台虚机的网卡） -->
+        <line x1="640" y1="115" x2="308" y2="215" stroke="#6b7b8c" stroke-width="2" marker-end="url(#arrTopo)"/>
+        <line x1="760" y1="115" x2="768" y2="215" stroke="#6b7b8c" stroke-width="2" marker-end="url(#arrTopo)"/>
+        <text x="560" y="168" font-size="11" fill="#4a5a6a">port0 直通 → ubuntu1</text>
+
+        <!-- ubuntu1 -->
+        <rect x="50" y="180" width="340" height="140" rx="6" fill="#f5f7fa" stroke="#6b7b8c"/>
+        <text x="220" y="200" text-anchor="middle" font-size="13" font-weight="bold" fill="#1d2b3a">ubuntu1（Vmid 103）</text>
+        <rect x="66" y="215" width="130" height="55" rx="5" fill="#049fd9"/>
+        <text x="131" y="238" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">vGPU P40-12Q</text>
+        <text x="131" y="256" text-anchor="middle" font-size="10.5" fill="#ffffff">03:01.0 · 12 GB</text>
+        <rect x="238" y="215" width="140" height="55" rx="5" fill="#ffffff" stroke="#1d3d5c" stroke-width="1.5"/>
+        <text x="308" y="238" text-anchor="middle" font-size="12" font-weight="bold" fill="#1d2b3a">mlx5_0 (RoCE)</text>
+        <text x="308" y="256" text-anchor="middle" font-size="10" fill="#4a5a6a">03:00.0 · 192.168.20.11</text>
+        <text x="217" y="302" text-anchor="middle" font-size="10.5" fill="#4a5a6a">PHB（经同一主桥）</text>
+
+        <!-- ubuntu2 -->
+        <rect x="510" y="180" width="340" height="140" rx="6" fill="#f5f7fa" stroke="#6b7b8c"/>
+        <text x="680" y="200" text-anchor="middle" font-size="13" font-weight="bold" fill="#1d2b3a">ubuntu2（Vmid 104）</text>
+        <rect x="526" y="215" width="130" height="55" rx="5" fill="#049fd9"/>
+        <text x="591" y="238" text-anchor="middle" font-size="12" font-weight="bold" fill="#ffffff">vGPU P40-12Q</text>
+        <text x="591" y="256" text-anchor="middle" font-size="10.5" fill="#ffffff">03:01.0 · 12 GB</text>
+        <rect x="698" y="215" width="140" height="55" rx="5" fill="#ffffff" stroke="#1d3d5c" stroke-width="1.5"/>
+        <text x="768" y="238" text-anchor="middle" font-size="12" font-weight="bold" fill="#1d2b3a">mlx5_0 (RoCE)</text>
+        <text x="768" y="256" text-anchor="middle" font-size="10" fill="#4a5a6a">03:00.0 · 192.168.20.12</text>
+        <text x="677" y="302" text-anchor="middle" font-size="10.5" fill="#4a5a6a">PHB（经同一主桥）</text>
+
+        <!-- RoCE 直连链路（两口之间） -->
+        <path d="M308 270 L308 345 L768 345 L768 270" fill="none" stroke="#1d3d5c" stroke-width="2.5" stroke-dasharray="7 4"/>
+        <text x="538" y="338" text-anchor="middle" font-size="12" font-weight="bold" fill="#1d3d5c">RoCE v2 · 25 GbE 点对点 · MTU 9000 · GID 3</text>
+
+        <!-- 数据路径说明 -->
+        <text x="450" y="384" text-anchor="middle" font-size="11" fill="#1d2b3a">NCCL 数据路径（无 GPUDirect RDMA）：GPU 显存 → 主机内存 → 网卡 → 对端网卡 → 主机内存 → 对端 GPU</text>
+        <text x="450" y="401" text-anchor="middle" font-size="10.5" fill="#6b7b8c">实线：vGPU / PCI 直通分配　虚线：RoCE 链路。这是 ESXi 呈现给虚机的虚拟拓扑，不代表物理机布局</text>
+      </svg>
+      <figcaption style="font-size:12px;color:#666">图：ESXi 虚拟拓扑。P40 切成两个 P40-12Q，分别给 ubuntu1 和 ubuntu2；ConnectX-4 Lx 的两个口各直通给一台虚机，两口之间点对点 RoCE 直连。虚机内 GPU 与网卡同在 <code>03</code> 总线下（PHB）。</figcaption>
+    </figure>
+    <p>查看拓扑有两种方法：客机里的 <code>nvidia-smi topo -m</code>，以及让 NCCL 把它识别到的拓扑导出成 XML。</p>
+    <pre><code># 1. 客机内的 GPU 和网卡拓扑
+nvidia-smi topo -m
+
+# 2. NCCL 拓扑导出（用一个很小的测试触发）
+export NCCL_TOPO_DUMP_FILE=$HOME/nccl_topo.xml
+export NCCL_GRAPH_DUMP_FILE=$HOME/nccl_graph.xml
+cd ~/nccl-tests
+mpirun --host 192.168.50.89,192.168.50.68 -np 2 \
+  --mca oob_tcp_if_include ens34 --mca btl_tcp_if_include ens34 \
+  -x NCCL_SOCKET_IFNAME -x NCCL_IB_HCA -x NCCL_IB_GID_INDEX -x NCCL_IB_DISABLE \
+  -x NCCL_NET_GDR_LEVEL -x NCCL_TOPO_DUMP_FILE -x NCCL_GRAPH_DUMP_FILE -x PATH -x LD_LIBRARY_PATH \
+  ./build/all_reduce_perf -b 8 -e 8 -f 2 -g 1 &gt; /dev/null 2&gt;&amp;1
+
+grep -E '&lt;gpu|&lt;nic|&lt;net|&lt;pci' ~/nccl_topo.xml | head -30</code></pre>
+
+    <h4>10.5.1 实测输出</h4>
+    <pre><code>        GPU0    NIC0    CPU Affinity    NUMA Affinity    GPU NUMA ID
+GPU0     X      PHB     0-3             0                N/A
+NIC0    PHB      X
+
+NIC0: mlx5_0</code></pre>
+    <pre><code>&lt;pci busid="0000:03:00.0" ... link_speed="5.0 GT/s PCIe" link_width="0"&gt;
+  &lt;nic&gt;
+    &lt;net name="mlx5_0" dev="0" speed="25000" port="1" gdr="0" net="1"/&gt;
+&lt;pci busid="0000:03:01.0" ... link_speed="16.0 GT/s PCIe" link_width="16"&gt;
+  &lt;gpu dev="0" sm="61" rank="0" gdr="0" mlopart="-1"/&gt;</code></pre>
+
+    <h4>10.5.2 <code>nvidia-smi topo -m</code> 怎么读</h4>
+    <table>
+      <thead><tr><th>项目</th><th>含义</th><th>本环境的值</th></tr></thead>
+      <tbody>
+        <tr><td>GPU0 到 NIC0 = <strong>PHB</strong></td><td>两个设备之间的数据要穿过一个 PCIe 主桥（通常就是 CPU）</td><td>路径：GPU → 主桥 → 网卡，没有更近的路径</td></tr>
+        <tr><td>CPU Affinity <code>0-3</code></td><td>离这个设备最近的 vCPU</td><td>虚机共 4 个 vCPU，全部可用</td></tr>
+        <tr><td>NUMA Affinity <code>0</code></td><td>设备属于哪个 NUMA 节点</td><td>虚机只有一个 NUMA 节点</td></tr>
+        <tr><td>GPU NUMA ID <code>N/A</code></td><td>GPU 的 NUMA 信息</td><td>vGPU 没有物理 NUMA 信息</td></tr>
+      </tbody>
+    </table>
+    <p>连接类型从近到远：<code>PIX</code>（最多过一个 PCIe 桥）、<code>PXB</code>（过多个桥）、<code>PHB</code>（过主桥）、<code>NODE</code>、<code>SYS</code>（跨 NUMA）。PHB 属于比较远的一档，在真机上通常意味着不是 GPUDirect RDMA 的最佳路径。</p>
+
+    <h4>10.5.3 NCCL 导出的 XML 怎么读</h4>
+    <table>
+      <thead><tr><th>字段</th><th>含义</th></tr></thead>
+      <tbody>
+        <tr><td>网卡 <code>mlx5_0</code>，<code>speed="25000"</code></td><td>25 Gb/s 的 RoCE 网卡；<code>gdr="0"</code> 表示网卡不能直接读写这块 GPU 的显存</td></tr>
+        <tr><td>GPU <code>sm="61"</code>，<code>rank="0"</code></td><td>Pascal 架构；NCCL 里的编号；<code>gdr="0"</code> 同样表示没有 GPUDirect RDMA</td></tr>
+        <tr><td><code>busid</code>：GPU <code>0000:03:01.0</code>，网卡 <code>0000:03:00.0</code></td><td>在同一条虚拟总线 <code>03</code> 上，NCCL 认为它们挂在同一个主桥下，对应 PHB</td></tr>
+        <tr><td><code>link_speed</code> / <code>link_width</code></td><td>网卡 <code>5.0 GT/s</code>、<code>link_width=0</code>，GPU <code>16.0 GT/s x16</code>。这些是 ESXi 虚拟设备配置空间的报告值，<strong>没有实际意义</strong>。P40 物理上是 PCIe 3.0 x16</td></tr>
+      </tbody>
+    </table>
+
+    <h4>10.5.4 数据实际怎么走</h4>
+    <pre><code>ubuntu1                                          ubuntu2
+GPU 显存 → 主机内存 → 网卡(RoCE) ═════ 网卡(RoCE) → 主机内存 → GPU 显存
+          (拷贝)                                     (拷贝)</code></pre>
+    <ul>
+      <li>没有 GDR，GPU 数据要先拷到主机内存（NCCL 用 pinned buffer 做中转），再由 CPU 上的代理线程交给网卡。接收端反过来。</li>
+      <li>所以设置 <code>NCCL_NET_GDR_LEVEL=0</code> 时，日志里是 <code>GPU Direct RDMA Disabled</code>。</li>
+      <li>vGPU 本身不支持 GPUDirect RDMA，这是产品限制，不是配置问题。</li>
+    </ul>
+
+    <h4>10.5.5 和 T9 结果的关系</h4>
+    <ul>
+      <li>小消息（几 KB）延迟约 2.2 ms，主要是控制路径和中转开销，不受带宽限制。具体各部分占多少，没有单独测过，不下结论。</li>
+      <li>大消息（128 MB）busbw 约 1.7 GB/s，对比线速 25 Gb/s（约 3.1 GB/s）大约是一半多，说明除了网络，GPU 到主机内存的拷贝也是瓶颈之一。</li>
+      <li>单卡虚机不存在 NVLink、GPU 之间的 P2P，拓扑非常简单。</li>
+    </ul>
+
+    <div class="info-box warning"><strong>这个拓扑不能说明什么：</strong>它是虚拟机看到的拓扑，不是物理机的真实 PCI 布局。物理上 P40 在宿主机 <code>02:00.0</code>，ConnectX 在 <code>01:00.x</code>，是两个不同的 PCIe 根口，VM 里被放在同一条虚拟总线下，这是 ESXi 的呈现方式。所以不要用它推断真机上的距离和性能，只用来理解 NCCL 在这个环境里选了什么路径。</div>
+
+    <p>想继续深入：<code>grep -E 'Ring|Channel|Tree' ~/t9.log | head</code> 可以看 NCCL 选的 ring 和 channel；<code>~/nccl_graph.xml</code> 是 NCCL 构建的通信图。</p>
+  </div>
+</section>
+
+<section class="section" id="s11">
+  <div class="section-header">11. 测试清单与结果</div>
+  <div class="section-content">
+    <table>
+      <thead><tr><th>#</th><th>测试</th><th>通过标准</th><th>结果（2026-11-26 更新）</th></tr></thead>
+      <tbody>
+        <tr><td>T1</td><td>ESXi 宿主机 <code>nvidia-smi</code></td><td>列出 Tesla P40，守护进程 running</td><td><span class="badge badge-ok">已通过</span> 2026-11-24 实测（见 11.1）</td></tr>
+        <tr><td>T2</td><td>24.04 虚机系统和内核</td><td>Ubuntu 24.04.4，GA 内核 6.8，无 HWE</td><td><span class="badge badge-ok">ubuntu1 通过</span> 内核 6.8.0-151-generic。<span class="badge badge-ok">ubuntu2 通过</span> Ubuntu 24.04.4 LTS，内核 6.8.0-151-generic，headers 存在</td></tr>
+        <tr><td>T3</td><td>DOCA 驱动</td><td><code>dkms status</code> installed，<code>modinfo</code> 的 filename 在 <code>updates/dkms</code> 下</td><td><span class="badge badge-ok">ubuntu1 通过</span> 所有 DKMS 模块 installed，mlx5_core 来自 <code>updates/dkms</code>。<span class="badge badge-ok">ubuntu2 通过</span> doca-networking 3.6.0，DKMS 全部 installed</td></tr>
+        <tr><td>T3a</td><td>网卡状态（ConnectX-4 Lx）</td><td><code>mlx5_0</code> PORT_ACTIVE，Ethernet，active_mtu 4096</td><td><span class="badge badge-ok">ubuntu1 通过</span> PORT_ACTIVE，active_mtu 4096，Ethernet。<span class="badge badge-ok">ubuntu2 通过</span> 同样 PORT_ACTIVE、4096、Ethernet</td></tr>
+        <tr><td>T3b</td><td>固件查询</td><td>记录版本；只有匹配的镜像才升级</td><td><span class="badge badge-ok">已完成</span> ubuntu1、ubuntu2 均为 14.30.1004，PSID <code>LNV2420110034</code>，无匹配镜像，不升级（见 5.3）</td></tr>
+        <tr><td>T4</td><td>RoCE 基线（挂 vGPU 之前）</td><td><code>ib_write_bw</code> 接近 24.49 Gb/s</td><td><span class="badge badge-ok">已通过</span> 24.49 Gb/s（见 11.1）</td></tr>
+        <tr><td>T5</td><td>vGPU 客机驱动</td><td><code>dkms status</code> 里 nvidia 模块 installed</td><td><span class="badge badge-ok">ubuntu1 通过</span> <code>nvidia/535.261.03, 6.8.0-151-generic: installed</code>。<span class="badge badge-ok">ubuntu2 通过</span> 同样 installed</td></tr>
+        <tr><td>T6</td><td>挂 P40-12Q 后 <code>nvidia-smi</code></td><td>每台约 12 GB，Licensed</td><td><span class="badge badge-ok">ubuntu1 通过</span> GRID P40-12Q，12288 MiB，guest 驱动 535.261.03，PCI <code>03:01.0</code>。<span class="badge badge-ok">ubuntu2 通过</span> 禁用 nouveau 之后，GRID P40-12Q，12288 MiB。许可：ubuntu1 Licensed（到期 2026-12-8 07:33 GMT，自动续期），ubuntu2 Licensed（到期 2026-12-8 07:35 GMT）。开机顺序见 8.3</td></tr>
+        <tr><td>T7</td><td>deviceQuery / bandwidthTest</td><td>两台都 <code>Result = PASS</code></td><td><span class="badge badge-ok">ubuntu1、ubuntu2 deviceQuery 通过</span> GRID P40-12Q，CC 6.1，12288 MB，Driver 12.2 / Runtime 12.9。bandwidthTest 在 v12.9 样例中已移除，带宽数据由 T8 的 RoCE 测试提供</td></tr>
+        <tr><td>T8</td><td>RoCE 复测（挂 vGPU 之后）</td><td><code>ib_write_bw</code> 与 T4 相比无明显退化</td><td><span class="badge badge-ok">已通过</span> 24.46 Gb/s（T4 为 24.49 Gb/s），MsgRate 0.046658 Mpps，GID[3] 与 T4 一致（见 11.1）</td></tr>
+        <tr><td>T9</td><td>NCCL <code>all_reduce_perf</code>（2 rank）</td><td>能跑完，日志有 <code>NET/IB</code></td><td><span class="badge badge-ok">已通过</span> 2 rank 跑完（8 B–128 MB）；<code>Using network IB</code>，设备 <code>mlx5_0:1/RoCE</code>；带外 <code>ens34</code>（.89 / .68）；<code>Out of bounds values : 0 OK</code>；<code>Avg bus bandwidth : 0.456</code> GB/s（128 MB 时 busbw 约 1.7 GB/s，受 vGPU 无 GDR 限制，只验证连通性，不代表性能）</td></tr>
+        <tr><td>T10</td><td>重启 VM 后许可恢复</td><td>重启后 <code>nvidia-smi -q</code> 仍为 Licensed</td><td><span class="badge badge-ok">已通过</span> 2026-12-10：前一晚全部关机，次日先开 dls 再开两台，两台均为 Licensed（见 11.1）</td></tr>
+      </tbody>
+    </table>
+
+    <h3>11.1 实测记录</h3>
+    <table>
+      <thead><tr><th>日期</th><th>机器</th><th>测试</th><th>关键输出</th></tr></thead>
+      <tbody>
+        <tr><td>2026-11-24</td><td>ESXi</td><td>T1 vGPU 主机驱动</td><td><code>nvidia-smi</code> 显示 Tesla P40，24576 MiB；守护进程 running（26.04 路线同一台主机）</td></tr>
+        <tr><td>2026-11-26</td><td>ubuntu1</td><td>T2 内核与工具链</td><td><code>uname -r</code> = <code>6.8.0-151-generic</code>；<code>/lib/modules/…/build</code> 存在；<code>gcc 13.3.0</code>，与 <code>/proc/version</code> 中的内核编译器一致</td></tr>
+        <tr><td>2026-11-26</td><td>ubuntu1</td><td>T3 DKMS</td><td><code>dkms status</code>：mlnx-ofed-kernel 2610.0.60-1、kernel-mft-dkms 4.38.0、iser、isert、srp、xpmem 均为 installed（6.8.0-151-generic）。<code>modinfo mlx5_core</code> filename = <code>/lib/modules/6.8.0-151-generic/updates/dkms/mlx5_core.ko.zst</code></td></tr>
+        <tr><td>2026-11-26</td><td>ubuntu1</td><td>T3 说明</td><td><code>ofed_info</code> 不存在（DOCA 3.6 已删除 <code>ofed_scripts</code>），版本改用 <code>dpkg -l</code> 检查</td></tr>
+        <tr><td>2026-11-26</td><td>ubuntu1</td><td>T3a 设备与端口</td><td><code>mst status</code>：<code>ConnectX4LX 03:00.0 → mlx5_0 → net-ens64np0</code>；<code>mlx5_ib</code>、<code>mlx5_core</code> 已加载；<code>state: PORT_ACTIVE (4)</code>，<code>active_mtu: 4096 (5)</code>，<code>link_layer: Ethernet</code></td></tr>
+        <tr><td>2026-11-26</td><td>ubuntu1</td><td>T3b 固件</td><td><code>mlxfwmanager --query</code>：PSID <code>LNV2420110034</code>（Lenovo OEM，Part <code>01GR252_Ax</code>），FW 14.30.1004，Available N/A，<code>No matching image found</code>。不升级</td></tr>
+        <tr><td>2026-11-26</td><td>ubuntu1</td><td>T4 GID</td><td>GID[3] = <code>::ffff:c0a8:140b</code>（192.168.20.11），类型 <code>RoCE v2</code>，<code>-x 3</code></td></tr>
+        <tr><td>2026-11-26</td><td>ubuntu1</td><td>网络</td><td><code>ens64np0</code> = 192.168.20.11/24，MTU 9000，UP。<code>ip route</code> 待补（需确认默认路由只经过 ens34）</td></tr>
+        <tr><td>2026-11-26</td><td>ubuntu1 服务端 / ubuntu2 客户端</td><td>T4 <code>ib_write_bw</code></td><td><code>ib_write_bw -d mlx5_0 -x 3 -F --report_gbits</code>；远端 GID <code>192.168.20.12</code>；<code>Mtu 4096[B]</code>；65536 字节 × 5000；<strong>BW average 24.49 Gb/s</strong>，MsgRate 0.046713 Mpps</td></tr>
+        <tr><td>2026-11-26</td><td>ubuntu2</td><td>T2 系统与内核</td><td><code>lsb_release -a</code> = Ubuntu 24.04.4 LTS（noble）；<code>uname -r</code> = <code>6.8.0-151-generic</code>；headers 存在</td></tr>
+        <tr><td>2026-11-26</td><td>ubuntu2</td><td>T3 DOCA / DKMS</td><td><code>doca-networking 3.6.0-070000</code>（另有 -devel、-runtime）；<code>mlnx-ofed-kernel-dkms 2610.0.60-1</code>、<code>kernel-mft-dkms 4.38.0-134</code>；<code>dkms status</code> 全部 installed；<code>modinfo</code> filename = <code>updates/dkms/mlx5_core.ko.zst</code></td></tr>
+        <tr><td>2026-11-26</td><td>ubuntu2</td><td>T3a 设备与端口</td><td><code>mlx5_0</code>（03:00.0）<code>PORT_ACTIVE (4)</code>，<code>active_mtu 4096 (5)</code>，<code>link_layer Ethernet</code></td></tr>
+        <tr><td>2026-11-26</td><td>ubuntu2</td><td>T4 GID / 网络</td><td>GID[3] = <code>::ffff:c0a8:140c</code>（192.168.20.12），<code>RoCE v2</code>；<code>ens64np1</code> = 192.168.20.12/24 UP；<code>default via 192.168.50.1 dev ens34</code>，数据网段走 <code>ens64np1</code>，数据口无默认路由</td></tr>
+        <tr><td>2026-11-26</td><td>ubuntu2</td><td>T3b 固件</td><td><code>mlxfwmanager --query</code>：PSID <code>LNV2420110034</code>，FW 14.30.1004，Available N/A，<code>No matching image found</code>。与 ubuntu1 相同，不升级</td></tr>
+        <tr><td>2026-11-26</td><td>ubuntu2</td><td>网络 MTU</td><td><code>ens64np1</code> <code>mtu 9000</code>，UP，LOWER_UP</td></tr>
+        <tr><td>2026-12-07</td><td>ESXi</td><td>宿主机 vGPU 模式（8.1 前置）</td><td>Host Client 无 Graphics 页面，用 <code>esxcli</code> 设置。全局默认保持 <code>Shared</code>；P40 <code>0000:02:00.0</code> 单独设为 <code>SharedPassthru SameSize</code>，显存 24 GiB；AMD 核显 <code>0000:03:00.0</code> 为 <code>Shared</code>，未改动。P40 Passthrough 为 Disabled，ConnectX 两口保持 Active。重启后生效。<code>nvidia-smi</code>：Tesla P40，驱动 535.261.04，24576 MiB，P8 空闲；<code>nvidia-smi vgpu</code>：暂无运行实例（待虚机挂载后出现）</td></tr>
+        <tr><td>2026-12-07</td><td>ESXi</td><td>T6 vGPU 挂载（ubuntu1）</td><td><code>nvidia-smi vgpu</code>：GPU 0 Tesla P40 下出现 <code>vGPU ID 3251634547  GRID P40-12Q  VM ID 2100697  ubuntu1</code>。方法：<code>.vmx</code> 加 <code>pciPassthru1.present / .vgpu = "grid_p40-12q" / .virtualDev = "vmiop"</code>，并保持 Memory 全部预留。GUI 的 PCI device 下拉框里没有 vGPU 选项。客机侧通过：<code>lspci</code> 显示 <code>03:01.0 NVIDIA GP102GL [Tesla P40]</code>，<code>nvidia-smi</code> 显示 GRID P40-12Q，12288 MiB，Bus-Id <code>00000000:03:01.0</code>。许可状态待查</td></tr>
+        <tr><td>2026-12-07</td><td>ESXi</td><td>T6 vGPU 挂载（ubuntu2，Vmid 104）</td><td><code>.vmx</code> 加 <code>pciPassthru1</code> 三行（同 ubuntu1）；ConnectX 为 <code>pciPassthru0</code>（01:00.1）。<code>nvidia-smi vgpu</code>：<code>vGPU ID 3251634662  GRID P40-12Q  VM ID 2100925  ubuntu2</code>。P40 上两个 P40-12Q 实例齐全。客机侧待测</td></tr>
+        <tr><td>2026-12-07</td><td>ubuntu2</td><td>7.5 禁用 nouveau 后 T6</td><td>挂 vGPU 后 <code>nvidia-smi</code> 卡在 D 状态。dmesg 显示：nouveau 探测 03:01.0 失败（<code>bios: unable to locate usable image</code>，-22），同时 <code>irq_domain_remove</code> WARNING；随后 nvidia 驱动 <code>nv_init_msi</code> 触发 WARNING 与 <code>Oops: page fault</code>。原因是 nouveau 未禁用。加黑名单并重启后：<code>lsmod</code> 无 nouveau，dmesg 无 WARNING/Oops，<code>nvidia-smi</code> 显示 GRID P40-12Q，12288 MiB，Default 模式</td></tr>
+        <tr><td>2026-12-07</td><td>ubuntu1</td><td>7.5 禁用 nouveau 后 T6 复查</td><td>重启后 <code>lsmod</code> 无 nouveau，dmesg 无 WARNING/Oops（仅 ACPI <code>_DSM</code> 的无害提示），<code>nvidia-smi</code> 显示 GRID P40-12Q，12288 MiB</td></tr>
+        <tr><td>2026-12-07</td><td>ubuntu1</td><td>T6 许可（8.2）</td><td>许可失败原因：DLS 虚机（192.168.50.169）关机，ping 不通。开机后 ping 通，443 尚未就绪；随后 <code>nvidia-gridd</code> 重启，<code>License acquired successfully</code>，<code>License Status: Licensed (Expiry: 2026-12-8 7:33:47 GMT)</code>。许可租期 24 小时，<code>nvidia-gridd</code> 自动续期，因此 DLS 必须长期开机。<code>/etc/nvidia/gridd.conf</code> 不存在为正常，许可由 Client Configuration Token 决定</td></tr>
+        <tr><td>2026-12-07</td><td>ubuntu2</td><td>T6 许可（8.2）</td><td><code>License Status: Licensed (Expiry: 2026-12-8 7:35:0 GMT)</code>，<code>nvidia-gridd</code> 重启后获取成功。与 ubuntu1 一样，DLS 为 192.168.50.169</td></tr>
+        <tr><td>2026-12-07</td><td>ubuntu2</td><td>T7 CUDA 与 deviceQuery</td><td>磁盘仅 23 GB：runfile（5.5 GB）解压失败，改用 NVIDIA apt 仓库；<code>cuda-toolkit-12-9</code> 元包连带 Nsight 工具把磁盘写满，改装精简包 <code>cuda-nvcc-12-9 cuda-cudart-dev-12-9 cuda-nvml-dev-12-9 cuda-cccl-12-9</code>。cuda-samples v12.9 为 CMake 构建；cmake 对缺少 cublas/nvrtc 等库的示例报错（可忽略），<code>deviceQuery</code> 仍编译成功。输出：<code>Device 0: "GRID P40-12Q"</code>，CC 6.1，12288 MB，3840 CUDA Cores，<code>CUDA Driver Version / Runtime Version 12.2 / 12.9</code>，<code>Result = PASS</code>。<code>bandwidthTest</code> 无构建目标，待查</td></tr>
+        <tr><td>2026-12-07</td><td>ubuntu1</td><td>T7 deviceQuery</td><td>源码由 ubuntu2 经 <code>scp</code> 拷贝（ubuntu2 管理网 IP 为 <code>192.168.50.68</code>）。输出：<code>Device 0: "GRID P40-12Q"</code>，CC 6.1，12288 MB，Bus ID <code>0 / 3 / 1</code>，<code>CUDA Driver 12.2 / Runtime 12.9</code>，<code>Result = PASS</code></td></tr>
+        <tr><td>2026-12-07</td><td>ubuntu1 服务端 / ubuntu2 客户端</td><td>T8 RoCE 复测（vGPU 挂载后）</td><td><code>ib_write_bw -d mlx5_0 -x 3 -F --report_gbits</code>；本端 GID <code>192.168.20.11</code>，远端 <code>192.168.20.12</code>；<code>Mtu 4096[B]</code>；65536 字节 × 5000；<strong>BW average 24.46 Gb/s</strong>（T4 为 24.49），MsgRate 0.046658 Mpps。vGPU 对 RoCE 数据面无可见影响</td></tr>
+        <tr><td>2026-12-07</td><td>ubuntu1 + ubuntu2</td><td>T9 NCCL all_reduce_perf（2 rank）</td><td>NCCL 2.32.7-1+cuda12.9，OpenMPI 4.1.6，nccl-tests 编译参数 <code>compute_61,code=sm_61</code>。<code>NET/IB : Using [0]mlx5_0:1/RoCE</code>（两端）；OOB <code>ens34</code>；<code>GPU Direct RDMA Disabled</code>（vGPU 预期）；128 MB 时 busbw 约 1.7 GB/s；<code>Out of bounds values : 0 OK</code>；<code>Avg bus bandwidth : 0.456</code>。两台免密 SSH 已配置（ubuntu1 → ubuntu2 公钥）</td></tr>
+        <tr><td>2026-12-07</td><td>ubuntu1</td><td>拓扑（T9 补充）</td><td><code>nvidia-smi topo -m</code>：GPU0 与 NIC0 之间为 <strong>PHB</strong>，CPU 亲和 0-3，NUMA 0。NCCL XML：GPU <code>0000:03:01.0</code>，<code>sm=61</code>，<code>gdr=0</code>；NIC <code>mlx5_0</code>（<code>0000:03:00.0</code>），25000 Mb/s，<code>gdr=0</code>。网卡的 <code>link_width=0</code> 为 ESXi 虚拟报告值，不作参考。GPU 与网卡没有 GDR，数据需经主机内存</td></tr>
+        <tr><td>2026-12-07</td><td>ubuntu1</td><td>网络 路由</td><td><code>default via 192.168.50.1 dev ens34</code>；<code>192.168.20.0/24 dev ens64np0</code>；数据口无默认路由</td></tr>
+        <tr><td>2026-12-07</td><td>ubuntu1</td><td>Secure Boot</td><td><code>mokutil --sb-state</code> = <code>SecureBoot disabled</code></td></tr>
+        <tr><td>2026-12-07</td><td>ubuntu1</td><td>T5 vGPU 客机驱动</td><td><code>dkms status</code>：<code>nvidia/535.261.03, 6.8.0-151-generic, x86_64: installed</code>；安装时 DKMS 注册选 Yes；其余 WARNING（X 路径、32 位库、Vulkan 加载器）均已确认不影响 CUDA</td></tr>
+        <tr><td>2026-12-07</td><td>ubuntu1</td><td>挂 vGPU 之前的检查</td><td><code>lspci | grep -i nvidia</code> 无输出；<code>modprobe nvidia</code> = <code>No such device</code>；dmesg 为 <code>NVRM: No NVIDIA GPU found.</code>。驱动能加载但找不到设备，属于预期状态</td></tr>
+        <tr><td>2026-12-07</td><td>ubuntu2</td><td>Secure Boot</td><td><code>mokutil --sb-state</code> = <code>SecureBoot disabled</code></td></tr>
+        <tr><td>2026-12-07</td><td>ubuntu2</td><td>vGPU token</td><td><code>/etc/nvidia/ClientConfigToken/client_configuration_token_11-24-2026-18-37-22.tok</code>，root:root，<code>-rwxr--r--</code>（744）</td></tr>
+        <tr><td>2026-12-07</td><td>ubuntu2</td><td>T5 vGPU 客机驱动</td><td><code>dkms status</code>：<code>nvidia/535.261.03, 6.8.0-151-generic, x86_64: installed</code>；其余模块（iser、isert、kernel-mft、mlnx-ofed-kernel、srp、xpmem）同样 installed</td></tr>
+        <tr><td>2026-12-07</td><td>ubuntu2</td><td>挂 vGPU 之前的检查</td><td><code>lspci | grep -i nvidia</code> 无输出；<code>modprobe nvidia</code> = <code>No such device</code>；dmesg 为 <code>NVRM: No NVIDIA GPU found.</code>。与 ubuntu1 相同，预期状态</td></tr>
+        <tr><td>2026-12-10</td><td>ubuntu1 + ubuntu2</td><td>T10 重启后许可恢复</td><td>2026-12-09 晚上 dls 和两台虚机都已关机；2026-12-10 早上先开 dls，确认 dls 正常后再开 ubuntu1 和 ubuntu2（未保留 <code>curl</code> 的输出）。两台开机后（约 01:54 GMT）<code>nvidia-smi</code> 均显示 GRID P40-12Q，12288 MiB，<code>License Status: Licensed</code>：ubuntu1 <code>Expiry: 2026-12-11 1:30:56 GMT</code>；ubuntu2 <code>Expiry: 2026-12-10 12:15:14 GMT</code>（这是 12-09 晚上获得的租期，推测重启后仍在有效期内，未核实）。ubuntu2 因修改 vCPU 又重启一次，再次检查为 <code>Licensed (Expiry: 2026-12-11 2:7:32 GMT)</code>。<strong>没有测试的情形：</strong>Linux 虚机先于 dls 启动；dls 离线超过一个租期。<strong>T10 通过</strong></td></tr>
+        <tr><td>2026-12-09 到 12-10</td><td>ubuntu1 + ubuntu2</td><td>Host Client 改配置后 vGPU 参数丢失</td><td>在 Host Client 里改内存（12-09，两台）和 ubuntu2 的 CPU（12-10）之后，vmx 里 <code>pciPassthru1</code> 只剩 <code>fbSizeMB = "12288"</code>，<code>present</code>、<code>vgpu</code>、<code>virtualDev</code> 三行丢失，至少出现 3 次。处理：虚机关机状态下用 <code>echo … &gt;&gt;</code> 补回三行，<code>vim-cmd vmsvc/reload</code> 后开机，<code>nvidia-smi vgpu</code> 恢复实例。<strong>以后每次在 Host Client 里改完配置，先 <code>grep -i pciPassthru1</code> 确认有 4 行再开机</strong></td></tr>
+      </tbody>
+    </table>
+    <div class="info-box warning"><strong>进度（2026-12-10）：</strong>T1 到 T10 已全部通过。T10 于 2026-12-10 完成：前一晚全部关机，次日先开 dls 再开两台，两台许可自动恢复为 Licensed（见 11.1）。T10 的做法：先开 dls，等 <code>curl -k -I https://192.168.50.169/</code> 返回 <code>HTTP/2 200</code>，再开 ubuntu1 和 ubuntu2（见 8.3）；开机后检查 <code>nvidia-smi -q | grep -i -A3 license</code>，并在 ESXi 上看 <code>nvidia-smi vgpu</code>。</div>
+  </div>
+</section>
+
+<section class="section" id="s12">
+  <div class="section-header">12. 风险与回退</div>
+  <div class="section-content">
+    <table>
+      <thead><tr><th>风险</th><th>说明</th><th>回退</th></tr></thead>
+      <tbody>
+        <tr><td>DOCA DKMS 编译失败</td><td>ConnectX-4 Lx 是 DOCA 3.6 的最后支持对象，边缘设备更容易遇到问题</td><td>改用内核自带 <code>mlx5_core</code> + Ubuntu 官方 <code>rdma-core</code>、<code>perftest</code>（26.04 上已验证）</td></tr>
+        <tr><td>客机驱动编译失败</td><td>在 6.8 内核上不应出现，但仍有可能</td><td>退到 Ubuntu 22.04（内核 5.15），另建手册</td></tr>
+        <tr><td>内核更新后模块失效</td><td>DKMS 为新内核重新编译，可能失败</td><td>参考 3.3，必要时 <code>apt-mark hold</code> 内核</td></tr>
+        <tr><td>GPUDirect RDMA</td><td>vGPU 不支持</td><td>NCCL 设 <code>NCCL_NET_GDR_LEVEL=0</code>，只验证连通性</td></tr>
+        <tr><td>评估授权到期</td><td>2027-02-22 到期，到期后 vGPU 会降速并最终禁用</td><td>到期前续订，或者把实验收尾</td></tr>
+        <tr><td>DOCA 4.0 不支持 ConnectX-4 Lx</td><td>2027-01 发布；3.6 是 LTS，3 年内有修复</td><td>保持在 3.6 LTS，不升级到 4.0</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box"><strong>保密提醒：</strong>PAK ID、DLS 管理员密码、local reset secret、Client Configuration Token 的内容，都不要写进本文档或聊天。</div>
+  </div>
+</section>
+
+</div>
+<div class="footer">P40 vGPU + RoCE 实验手册 v0.2 · Ubuntu 24.04.4 客机路线 · 2026-11-26</div>
+</div>
+</body>
+</html>

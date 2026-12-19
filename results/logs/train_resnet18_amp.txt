@@ -1,0 +1,6 @@
+# ubuntu1, 2026-12-09 — 4 vCPU, ResNet-18, bs=128, AMP
+arch=resnet18 bs/GPU=128 world=1 amp=True backend=none
+epoch 0  loss 2.213  time 16.7s  global 2988 img/s  peak mem 3.05 GiB
+epoch 1  loss 1.563  time 8.5s   global 5889 img/s  peak mem 3.05 GiB
+epoch 2  loss 1.344  time 9.1s   global 5484 img/s  peak mem 3.05 GiB
+epoch 3  loss 1.180  time 9.0s   global 5529 img/s  peak mem 3.05 GiB

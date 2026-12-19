@@ -1,0 +1,8 @@
+# ubuntu2, 2026-12-10 — 8 vCPU, ResNet-50, bs=64, steady-state peak memory
+sed 's/^    model.train()$/    model.train(); torch.cuda.reset_peak_memory_stats()/' train_cifar.py > train_peak.py
+grep -n "reset_peak" train_peak.py        # 必须有一行输出，否则 sed 没改到
+python train_peak.py --epochs 3 --arch resnet50 --bs 64 --workers 6
+
+epoch 0  loss 3.471  time 29.5s  global 1693 img/s  peak mem 5.19 GiB
+epoch 1  loss 1.894  time 26.4s  global 1893 img/s  peak mem 0.38 GiB
+epoch 2  loss 1.726  time 27.1s  global 1845 img/s  peak mem 0.38 GiB

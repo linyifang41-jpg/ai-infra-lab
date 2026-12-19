@@ -1,0 +1,72 @@
+site_name: AI Infra Lab
+site_description: Tesla P40 vGPU + RoCE 双虚机 AI Infra 实验台
+site_author: Yifang Lin
+docs_dir: docs
+
+theme:
+  name: material
+  language: zh
+  features:
+    - navigation.sections
+    - navigation.top
+    - content.code.copy
+    - search.highlight
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: 切到深色
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: 切到浅色
+
+nav:
+  - 首页: index.md
+  - 实验复盘:
+      - 01 · 架构与环境: 01-architecture.md
+      - 02 · RoCE 点对点: 02-roce.md
+      - 03 · P40 分时 vGPU: 03-vgpu.md
+      - 04 · 单卡训练: 04-training.md
+      - 05 · 单卡推理: 05-inference.md
+      - 06 · 结果汇总: 06-results.md
+      - 07 · 路线图: 07-roadmap.md
+      - 08 · 方法与复盘: 08-takeaways.md
+  - 原始手册: manuals/README.md
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.highlight:
+      anchor_linenums: true
+
+extra:
+  social:
+    - icon: fontawesome/brands/github
+      link: https://github.com/linyifang41-jpg
+
+# 文档里的 ../code/... 与 ../results/... 链接在 GitHub 上指向仓库根目录；
+# 站点构建时通过 docs/code、docs/results 两个符号链接把资源复制到 site/。
+validation:
+  omitted_files: ignore
+  links:
+    not_found: ignore
+    unrecognized_links: ignore
+
+copyright: © 2026 Yifang Lin · MIT License

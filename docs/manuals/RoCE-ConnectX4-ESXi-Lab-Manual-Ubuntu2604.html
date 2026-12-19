@@ -1,0 +1,1793 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ConnectX-4 ESXi 双虚机 RoCE 点对点实验手册</title>
+<style>
+:root {
+  --cisco-blue:#3070E7; --cisco-dark-blue:#0F1729; --cisco-light-blue:#3B82F6;
+  --cisco-green:#22C55E; --cisco-yellow:#F59E0B; --cisco-orange:#FF9000;
+  --cisco-red:#EF4444; --cisco-teal:#16BDEB; --cisco-cyber-blue:#00C8FF;
+  --cisco-gray:#64748B; --cisco-light-gray:#F8FAFC;
+  --cisco-navy:#07182D; --cisco-secondary:#94A3B8; --nav-width:280px;
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--cisco-light-gray); color:#0F1729;
+  font-family:'CiscoSans','Helvetica Neue',Helvetica,-apple-system,BlinkMacSystemFont,
+    "PingFang SC","Hiragino Sans GB","Microsoft YaHei","Segoe UI",Arial,sans-serif;
+  font-size:14px; line-height:1.65; }
+.nav-sidebar { position:fixed; inset:0 auto 0 0; width:var(--nav-width); overflow-y:auto;
+  background:linear-gradient(180deg,var(--cisco-dark-blue),var(--cisco-navy)); color:#fff; padding:22px 0 40px; }
+.nav-logo { padding:0 20px 16px; }
+.nav-logo h2 { margin:0 0 4px; font-size:16px; font-weight:650; }
+.nav-logo .subtitle { display:block; color:var(--cisco-secondary); font-size:12px; }
+.version-badge { display:inline-block; margin-top:10px; background:var(--cisco-green); color:#052e16;
+  font-size:11px; font-weight:700; border-radius:999px; padding:2px 8px; }
+.nav-section-title { margin:16px 20px 6px; font-size:11px; letter-spacing:.06em; color:#94A3B8; }
+.nav-item { display:block; padding:7px 20px; color:#CBD5E1; text-decoration:none; font-size:13px; border-left:3px solid transparent; }
+.nav-item.level-2 { padding-left:32px; font-size:12px; color:#94A3B8; }
+.nav-item:hover, .nav-item.active { background:#1E293B; color:#fff; border-left-color:var(--cisco-blue); }
+.main-content { margin-left:var(--nav-width); }
+.header { padding:28px 36px 8px; }
+.header h1 { margin:0 0 6px; font-size:28px; font-weight:300; }
+.header p { margin:0; color:var(--cisco-gray); max-width:900px; }
+.meta { margin-top:10px; color:var(--cisco-secondary); font-size:12px; }
+.container { max-width:1400px; margin:0 auto; padding:18px 36px 60px; }
+.section { background:#fff; border-radius:12px; box-shadow:0 1px 4px rgba(15,23,41,.08); margin:0 0 16px; scroll-margin-top:20px; }
+.section-header { font-size:18px; font-weight:650; padding:16px 22px 0; color:var(--cisco-dark-blue); }
+.section-content { padding:6px 22px 20px; }
+.section-content h3 { font-size:16px; margin:18px 0 8px; }
+.section-content h4 { font-size:14px; margin:14px 0 6px; }
+.section-content p { margin:8px 0; }
+.section-content ul, .section-content ol { margin:8px 0 8px 1.2em; padding:0; }
+.section-content li { margin:4px 0; }
+.section-content a { color:var(--cisco-blue); }
+table { width:100%; border-collapse:collapse; margin:12px 0; font-size:13px; }
+th { background:var(--cisco-dark-blue); color:#fff; text-align:left; padding:8px 10px; font-weight:600; }
+td { padding:8px 10px; border-bottom:1px solid #E2E8F0; vertical-align:top; }
+tr:hover { background:#F8FAFB; }
+code, kbd { font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;
+  font-size:12.5px; background:#F1F5F9; padding:1px 5px; border-radius:4px; }
+pre { background:#0F1729; color:#E2E8F0; padding:14px 16px; border-radius:8px;
+  overflow-x:auto; font-size:12.5px; line-height:1.5; }
+pre code { background:transparent; color:inherit; padding:0; }
+.info-box { background:rgba(48,112,231,.08); border-left:4px solid var(--cisco-blue);
+  padding:12px 16px; border-radius:0 8px 8px 0; margin:12px 0; }
+.info-box.success { border-color:var(--cisco-green); background:rgba(34,197,94,.1); }
+.info-box.warning { border-color:var(--cisco-orange); background:rgba(255,144,0,.12); }
+.info-box.error { border-color:var(--cisco-red); background:rgba(239,68,68,.1); }
+.topo { background:#0F1729; color:#E2E8F0; padding:16px 18px; border-radius:8px;
+  font-family:ui-monospace,Menlo,Consolas,monospace; font-size:12px; line-height:1.45; overflow-x:auto; white-space:pre; }
+.badge { display:inline-block; padding:2px 8px; border-radius:12px; font-size:10px; font-weight:700; }
+.badge-ctrl { background:var(--cisco-teal); color:#052e16; }
+.badge-data { background:var(--cisco-blue); color:#fff; }
+.footer { padding:8px 36px 40px; color:var(--cisco-secondary); font-size:12px; }
+@media (max-width:900px) {
+  .nav-sidebar { display:none; }
+  .main-content { margin-left:0; }
+  .header, .container, .footer { padding-left:16px; padding-right:16px; }
+}
+@media print {
+  .nav-sidebar { display:none; }
+  .main-content { margin-left:0; }
+  .section { box-shadow:none; border:1px solid #e2e8f0; break-inside:avoid; }
+  pre, .topo { white-space:pre-wrap; }
+}
+</style>
+</head>
+<body>
+<nav class="nav-sidebar">
+  <div class="nav-logo">
+    <h2>RoCE Lab Manual</h2>
+    <span class="subtitle">ConnectX-4 · ESXi · Ubuntu</span>
+    <span class="version-badge">v2.0 · Ubuntu 26.04</span>
+  </div>
+  <div class="nav-section-title">概述</div>
+  <a class="nav-item" href="#goal">实验目标与边界</a>
+  <a class="nav-item" href="#course">与课程第 3 章对齐</a>
+  <a class="nav-item" href="#topo">拓扑与双平面</a>
+  <a class="nav-item" href="#bom">物料与软件版本</a>
+  <div class="nav-section-title">ESXi 与硬件</div>
+  <a class="nav-item" href="#cable">光口直连</a>
+  <a class="nav-item" href="#esxi">ESXi 直通 / SR-IOV</a>
+  <a class="nav-item" href="#pf-test">双 PF 直通判定测试</a>
+  <a class="nav-item" href="#vm">Ubuntu 虚机规格</a>
+  <div class="nav-section-title">系统与驱动</div>
+  <a class="nav-item" href="#netplan">双平面网络配置</a>
+  <a class="nav-item" href="#drivers">驱动与工具（26.04）</a>
+  <a class="nav-item" href="#fw">固件与口类型（可选，已跳过）</a>
+  <a class="nav-item" href="#roce">确认 RoCEv2 GID</a>
+  <div class="nav-section-title">主机识别（课程 3.2–3.6）</div>
+  <a class="nav-item" href="#layers">四层对应</a>
+  <a class="nav-item" href="#pci">物理层 PCIe / 链路</a>
+  <a class="nav-item" href="#l2">网络层 MAC / IP / MTU</a>
+  <a class="nav-item" href="#rdma">RDMA 层设备与绑定</a>
+  <a class="nav-item" href="#gid">GID 层与索引</a>
+  <div class="nav-section-title">测试</div>
+  <a class="nav-item" href="#verify">连通性检查</a>
+  <a class="nav-item" href="#perftest">perftest 简介与实测</a>
+  <a class="nav-item" href="#nccl">NCCL / UCX（可选）</a>
+  <a class="nav-item" href="#reboot">重启隔离测试（T-PF4）</a>
+  <a class="nav-item" href="#pcap">抓包：控制面 / 数据面</a>
+  <a class="nav-item" href="#troubleshoot">故障排查</a>
+  <a class="nav-item" href="#checklist">验收清单</a>
+  <a class="nav-item" href="#qos">QoS 测试（PFC / ECN）</a>
+  <div class="nav-section-title">附录</div>
+  <a class="nav-item" href="#appendix-doca">A. 误装 DOCA 的修复</a>
+</nav>
+
+<div class="main-content">
+  <div class="header">
+    <h1>ConnectX-4 Lx 双虚机 RoCE 点对点实验手册（Ubuntu 26.04 版）</h1>
+    <p>在一台 ESXi 宿主机上，用一张双口 ConnectX-4（含 Lx / 半高 LH）把两个口分别交给两台 Ubuntu 虚机，光纤或 DAC 直连、无交换机，跑 RoCEv2。SSH、apt、MPI/NCCL 控制面必须走 VMXNET3 管理网卡，不得走 RoCE / 光纤口。</p>
+    <div class="meta">v2.0 · 2026-11-23 · 对齐 AIDC 第 3 章上篇（驱动路线改为内核 mlx5 + Ubuntu 26.04 官方源）· 无交换机光纤直连 · 控制面 ≠ 数据面</div>
+  </div>
+
+  <div class="container">
+
+<section class="section" id="goal">
+  <div class="section-header">1. 实验目标与边界</div>
+  <div class="section-content">
+    <h3>要证明什么</h3>
+    <ul>
+      <li>两端物理口链路 UP，速率与 FEC 一致（FEC 含义与查看方法见第 9 节）。</li>
+      <li>虚机里 <code>mlx5</code> 设备可见，RoCEv2 GID 存在。</li>
+      <li><code>ib_send_bw</code> / <code>ib_write_bw</code> 能在光纤直连上跑通，并报出带宽。</li>
+      <li>SSH 和包管理始终走管理网；把 RoCE 口 down 掉时仍能登录。</li>
+    </ul>
+    <h3>不要当成什么</h3>
+    <ul>
+      <li>不是两台物理机各一张卡 + 交换机的等价环境。</li>
+      <li>没有 PFC/ECN 协商、没有多跳、不能用来报 NCCL 生产性能。</li>
+      <li>同一颗 ASIC 的两个口对打，PCIe 带宽共享；双口卡常见 PCIe 3.0 x8 两口均分。</li>
+    </ul>
+    <div class="info-box warning">
+      <strong>RoCE ≠ FCoE。</strong> Fibre Channel over Ethernet 是存储 CNA 协议。本实验只开 RoCEv2（UDP 4791）。不要在 ConnectX 口上开 FCoE / 不要把口绑到 ESXi FCoE 软件适配器。下文「非 FCoE / 非光纤数据口」一律指：控制信令走 VMXNET3 管理网。
+    </div>
+    <div class="info-box">
+      <strong>驱动路线（v2.0，Ubuntu 26.04）：</strong>NVIDIA DOCA 2.9.0 与 3.2.3 的 apt 仓库只有 22.04 和 24.04，<strong>没有 26.04 包</strong>。本版本改用内核自带的 <code>mlx5_core</code> 加 26.04 官方源的 RDMA 工具（rdma-core 61.0，perftest 25.01.0）。与课程 DOCA 3.2.3 的工具差异见第 8.5 节。
+    </div>
+  </div>
+</section>
+
+<section class="section" id="course">
+  <div class="section-header">1.1 与 AIDC 第 3 章上篇对齐</div>
+  <div class="section-content">
+    <p>课程《第 3 章（上篇）主机准备与识别》在三台 Ubuntu Worker + SN2700 上跑 RoCE。硬件切法与本实验相同：<strong>一张 ConnectX-4 Lx（MT27710）双口卡，一个口直通 Worker1、另一个口直通 Worker2</strong>，虚机里都只看到 <code>03:00.0</code> / <code>rocep3s0/1</code>。本实验没有交换机，两口光纤或 DAC 对插；没有 Worker3 / TRex / IB 网。</p>
+    <table>
+      <thead><tr><th>课程 3.x</th><th>本实验对应</th><th>差异</th></tr></thead>
+      <tbody>
+        <tr><td>3.0 综合拓扑</td><td>第 2 节双平面</td><td>课程有管理网 10.0.0.0/24、RoCE 172.16.1.0/24、IB Fabric。这里只有管理 + RoCE</td></tr>
+        <tr><td>3.1 平台与 DOCA-OFED</td><td>第 8 节</td><td>课程 DOCA 3.2.3；本版本用内核 mlx5 + 26.04 官方源，工具差异见第 8.5 节</td></tr>
+        <tr><td>3.2 四层对应</td><td>第 10 节</td><td>接口名用你机器上的实际名，不要死抄 ens64np0</td></tr>
+        <tr><td>3.3 PCIe 与链路</td><td>第 11 节</td><td>PCI ID <code>15b3:1015</code> = CX-4 Lx。mlxlink 在本环境不可用，改用 ethtool 看错误计数</td></tr>
+        <tr><td>3.4 MAC / IP / MTU 9000</td><td>第 12 节</td><td>无交换机，不做 9216。ping 只能证明 IP，不能证明 RDMA</td></tr>
+        <tr><td>3.5 RDMA 层</td><td>第 13 节</td><td>Ethernet MTU 9000 → RDMA active_mtu 4096</td></tr>
+        <tr><td>3.6 GID 表</td><td>第 14 节</td><td>用 GID[3]（RoCEv2 + 数据口 IPv4）。perftest <code>-x 3</code></td></tr>
+        <tr><td>3.7–3.12 交换机 / PFC / ECN</td><td>不做</td><td>无 SN2700。lossy RoCE 点对点即可</td></tr>
+      </tbody>
+    </table>
+    <p>课程管理口是 <code>ens34</code>，数据口 <code>ens64np0</code>。本实验实机：VM-A 管理口 <code>ens34</code>、数据口 <code>ens64np0</code>；VM-B 管理口 <code>ens34</code>、数据口 <code>ens64np1</code>（以 <code>ethtool -i</code> 和 <code>rdma link show</code> 为准）。SSH、apt、许可证、perftest 的 TCP 参数交换都走管理网；RoCEv2 Write 才走数据网——这与课程图 3-7 一致。</p>
+  </div>
+</section>
+
+<section class="section" id="topo">
+  <div class="section-header">2. 拓扑与双平面</div>
+  <div class="section-content">
+    <p>每台虚机必须有两块网卡：<span class="badge badge-ctrl">控制面</span> ESXi 标准交换机上的 VMXNET3；<span class="badge badge-data">数据面</span> ConnectX 的一个口（PF 直通或 SR-IOV VF）。</p>
+    <div class="topo">ESXi Host
+│
+├─ vSwitch0 / VM Network (管理, 非光纤)
+│     VMXNET3 ── VM-A ens34  192.168.50.89/24   SSH / apt / MPI 控制
+│     VMXNET3 ── VM-B ens34  192.168.50.68/24
+│
+└─ ConnectX-4 dual port (同一颗 ASIC)
+      Port0 (PF 00.0 或 VF) ──passthru──► VM-A ens64np0 / rocep3s0   192.168.20.11/24
+      Port1 (PF 00.1 或 VF) ──passthru──► VM-B ens64np1 / rocep3s0   192.168.20.12/24
+                    │                              │
+                    └──── DAC 或 光纤直连 ──────────┘
+                         无交换机 · RoCEv2 only</div>
+    <table>
+      <thead><tr><th>平面</th><th>网卡</th><th>地址规划（示例）</th><th>允许的流量</th></tr></thead>
+      <tbody>
+        <tr>
+          <td>控制 / 信令</td>
+          <td>VMXNET3 <code>ens34</code></td>
+          <td>192.168.50.89 / .12，默认路由走这里</td>
+          <td>SSH、apt、DNS、NTP、MPI/NCCL bootstrap、监控</td>
+        </tr>
+        <tr>
+          <td>数据 / RDMA</td>
+          <td>ConnectX：VM-A <code>ens64np0</code>，VM-B <code>ens64np1</code>（同一卡两个口，mlx5_0 / rocep3s0 按各自 VM 显示）</td>
+          <td>192.168.20.11 / .12，<strong>无默认路由</strong></td>
+          <td>仅 RoCEv2 与为 GID 服务的 IPv4（ARP）</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="info-box error">
+      <strong>硬规则：</strong> 不要把 192.168.20.0/24 配成 default route；不要让 SSH 监听 RoCE 口；不要用 RoCE 口做出网 NAT。RoCE 口一旦 FEC/IP 配错，若 SSH 也走它，你会把自己锁在虚机外面。
+    </div>
+  </div>
+</section>
+
+<section class="section" id="bom">
+  <div class="section-header">3. 物料与软件版本</div>
+  <div class="section-content">
+    <table>
+      <thead><tr><th>项目</th><th>建议 / 实测</th></tr></thead>
+      <tbody>
+        <tr><td>网卡</td><td>ConnectX-4 Lx 双口（MT27710，<code>15b3:1015</code>）。CX-4 亦可，见第 12 节 ID 表</td></tr>
+        <tr><td>线缆</td><td>一根 DAC（SFP28）Port0 ↔ Port1。实测链路 25G，两端自动协商</td></tr>
+        <tr><td>宿主机</td><td>ESXi 7.0 U3 或 8.x；BIOS 开 VT-d / AMD-Vi、SR-IOV</td></tr>
+        <tr><td>虚机 OS</td><td><strong>Ubuntu Server 26.04.1 LTS</strong>，内核 <code>7.0.0-44-generic</code>（实测）</td></tr>
+        <tr><td>驱动</td><td>内核自带 <code>mlx5_core</code>。<strong>不装 DOCA</strong>，26.04 没有 DOCA 仓库（见第 8 节）</td></tr>
+        <tr><td>用户态（26.04 官方源）</td><td><code>rdma-core</code> / <code>libibverbs1</code> / <code>ibverbs-providers</code> / <code>ibverbs-utils</code> 61.0-2ubuntu3；<code>perftest</code> 25.01.0；<code>mstflint</code> 4.33.0；<code>infiniband-diags</code> 61.0-2ubuntu3</td></tr>
+        <tr><td>固件</td><td>以 <code>sudo mlxconfig -d &lt;dev&gt; query</code> 与 <code>ethtool -i</code> 的 firmware-version 为准。改动前先记录版本</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section" id="cable">
+  <div class="section-header">4. 光口 / DAC 直连</div>
+  <div class="section-content">
+    <ol>
+      <li>确认两端口速率一致（Lx 常见 10/25G SFP28；CX-4 VPI 常见 QSFP 40/56/100G）。</li>
+      <li>DAC：直接 Port0 ↔ Port1。光纤：两个模块插上后再连跳线，不要混 SR/LR、不要混 10G/25G 模块。</li>
+      <li>25G 直连经常要 RS-FEC；若一边 FEC 一边无 FEC，链路会 flapping 或只能 10G。</li>
+      <li>本实验<strong>没有交换机</strong>，因此没有 DCBX。PFC 可后配；先做 lossy RoCE 功能验证即可。</li>
+    </ol>
+  </div>
+</section>
+
+<section class="section" id="esxi">
+  <div class="section-header">5. ESXi：把两个口分别给两台虚机</div>
+  <div class="section-content">
+    <p>双口卡在 PCI 上通常是 <code>xx:00.0</code> 和 <code>xx:00.1</code>，<strong>共用 firmware</strong>。AIDC 第 3 章课前准备就是：两条 PCI 记录都 Toggle Passthrough，Worker1 加一个口、Worker2 加另一个口。本实验优先按课程做 <strong>双 PF 直通</strong>；若 ESXi 拒绝拆分，再退到 SR-IOV。</p>
+
+    <h3>5.1 宿主机准备（课程：直通必需项）</h3>
+    <table>
+      <thead><tr><th>项</th><th>设置</th><th>必要性</th></tr></thead>
+      <tbody>
+        <tr><td>IOMMU</td><td>BIOS Intel VT-d 或 AMD IOMMU</td><td>必需</td></tr>
+        <tr><td>启用直通</td><td>Configure → Hardware → PCI Devices，两条 Function 都 Toggle Passthrough，按提示重启</td><td>必需</td></tr>
+        <tr><td>分配网口</td><td>VM-A 加 Port0，VM-B 加 Port1。虚机里的 BDF 可以和宿主机不同</td><td>必需</td></tr>
+        <tr><td>全量内存预留</td><td>Reserve all guest memory (All locked)</td><td>必需</td></tr>
+        <tr><td>延迟敏感度</td><td>VM Options → Advanced → Latency Sensitivity = High；CPU Reservation 全预留</td><td>按需</td></tr>
+        <tr><td>64-bit MMIO</td><td>宿主机 Above 4G Decoding；虚机 EFI。参数 <code>pciPassthru.use64bitMMIO=TRUE</code>，<code>pciPassthru.64bitMMIOSizeGB</code> 取直通设备所需容量的 2 的幂</td><td>按需（有 GPU 时几乎必开）</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box">
+      <strong>这两步是干什么的：</strong>直通之前，要确认宿主机（ESXi）已经不再使用这张卡的两个口。
+      <br><strong>“这两个 Function”指什么：</strong>双口卡在 PCI 上是两个功能（Function），编号是 <code>xx:00.0</code> 和 <code>xx:00.1</code>，BDF 形如 <code>0000:03:00.0</code> 与 <code>0000:03:00.1</code>。
+      Function 0 对应 Port0，Function 1 对应 Port1，它们是同一块卡上的两个 PF。
+      <br><strong>BDF 是什么：</strong>Bus:Device.Function（总线:设备.功能），有时也写成 <code>DDDD:BB:DD.F</code>（前面多一段 Domain，如 <code>0000:</code>）。它是 PCI 上定位一块设备的地址。例：<code>0000:03:00.0</code> = Domain 0、Bus 3、Device 0、Function 0；同卡另一个口是 <code>0000:03:00.1</code>（Function 1）。直通、passthru list、mstconfig 都用这个地址对号。
+      <br><strong>为什么要确认 vSwitch：</strong>如果 ESXi 已经把某个口识别成 <code>vmnic</code> 并挂到 vSwitch 上做上行，那么这个口正被宿主机使用，就不能直接直通给虚机。这一步就是把它从 vSwitch 上移除。
+    </div>
+    <ol>
+      <li>ESXi：<code>esxcli hardware pci list | grep -i -B12 Mellanox</code> 找到这块卡的两个 Function，记下它们的 BDF（如 <code>0000:03:00.0</code>、<code>0000:03:00.1</code>）。<code>-B12</code> 表示显示匹配行<strong>之前</strong>的 12 行，因为 BDF（<code>Address</code> 字段）通常排在厂商名之前，用 <code>-A2</code> 看不到它。后面的 T-PF1 和分配网卡时都要用这两个地址对号。</li>
+      <li>确认这两个 Function <strong>没有</strong>加入 vSwitch / VMkernel（即没有对应的 vmnic 上行）。若已是 vmnic，先在网络设置里把它从 vSwitch 的上行链路移除，再做直通。这里的 vSwitch 指宿主机网络，不是虚机的管理网；虚机的管理网卡 VMXNET3 不受影响。</li>
+    </ol>
+    <p><strong>怎么检查第 2 步（SSH 到 ESXi）：</strong></p>
+    <pre><code># (a) 物理网卡清单：PCI Device 列是 BDF，能和第 1 步对上
+esxcli network nic list
+# (b) 标准 vSwitch 的上行：Uplinks 列里不应出现 Mellanox 的 vmnic
+esxcli network vswitch standard list
+# (c) 若有分布式交换机（DVS），同样检查上行
+esxcli network vswitch dvs vmware list
+
+# 若某个 vmnic 对应上面两个 BDF 且出现在 Uplinks 中，移除它（示例 vmnic4 在 vSwitch1 上）：
+esxcli network vswitch standard uplink remove --uplink-name=vmnic4 --vswitch-name=vSwitch1</code></pre>
+    <ul>
+      <li><strong>通过：</strong>(a) 里看不到这两个 BDF 对应的 vmnic，或只看到它们作为独立设备、没有出现在 (b)/(c) 的 Uplinks 中。</li>
+      <li><strong>失败：</strong>(b) 或 (c) 的 Uplinks 里有 Mellanox 的 vmnic → 先移除上行，再做直通。</li>
+      <li>VMkernel 本身不直接绑定网卡，它挂在端口组上，端口组再挂在 vSwitch 上。所以只要 vSwitch 的 Uplinks 不含这两块卡，VMkernel 就不会占用它们。</li>
+    </ul>
+
+    <h3>5.2 备选：SR-IOV（拆 PF 失败时再用）</h3>
+    <div class="info-box warning">
+      <strong>主路径是 5.3 的双 PF 直通，不是这一节。</strong>
+      本实验已经用双 PF 直通跑通，不必执行 5.2。
+      <br><strong>实测：</strong><code>esxcli system module list | grep nmlx</code> 没有输出，这一条本身不能证明直通是否生效。
+      模块列表是宿主机上的驱动，和虚机里用哪个驱动无关；无输出只说明宿主机上没有加载 <code>nmlx</code> 模块（例如没有其他 Mellanox 设备需要它）。
+      判断直通是否生效，应看两处：
+      ① ESXi 上 <code>esxcli hardware pci pcipassthru list</code> 中两个 PF 的 Enabled 为 true，且 <code>esxcli network nic list</code> 里没有对应 vmnic；
+      ② 虚机内 <code>lspci -k -s 03:00.0</code> 显示 <code>Kernel driver in use: mlx5_core</code>（驱动在虚机里加载，由虚机内核直接操作硬件）。
+      只有在 PF 仍归 ESXi 管理、并作为 <code>vmnic</code> 出现时，才需要 <code>nmlx5_core</code> 来开 SR-IOV。
+    </div>
+    <pre><code># 仅当双 PF 直通失败、退到 SR-IOV 时才执行下面步骤
+# 1) 先确认两个口仍是 ESXi 的 vmnic（不是已直通状态）
+esxcli network nic list | grep -i mellanox || echo "无 vmnic：已直通，不能在此路径开 SR-IOV"
+
+# 2) 只有仍是 vmnic 时，才查 nmlx 驱动
+esxcli system module list | grep nmlx
+# 有输出再继续；无输出且口已是 Passthrough → 走 5.3，不要硬找 nmlx
+
+# 3) 按实际 vmnic 名开启 VF（示例：vmnic4=Port0, vmnic5=Port1）
+esxcli system module parameters set -m nmlx5_core -p "max_vfs=1,1"
+# 或在 UI：主机 → 编辑设置 → SR-IOV，每个 PF 设 Number of VF = 1
+
+reboot</code></pre>
+    <p>重启后：每台虚机添加网卡 → Adapter type = <strong>SR-IOV passthrough</strong> → Physical function 分别选 Port0 / Port1。虚机 <strong>预留全部内存</strong>。</p>
+    <div class="info-box warning">
+      ESXi 的 SR-IOV 适配器仍会要你选一个 Port Group，那只用来抄 VLAN 等属性，<strong>数据不走 vSwitch</strong>。不要把这个 Port Group 当成 RoCE 交换网。
+    </div>
+
+    <h3>5.3 课程主路径：PCI 直通两个 PF</h3>
+    <ol>
+      <li>主机 → PCI Devices → 两个 Mellanox Function 都 Toggle Passthrough → 重启宿主机。</li>
+      <li>尝试 VM-A 只加 <code>00.0</code>，VM-B 只加 <code>00.1</code>。两台必须能<strong>同时开机</strong>。</li>
+      <li>若第二台报「无法连接 PCI 设备」或必须两个 Function 绑同一台虚机：停止拆 PF，回到 SR-IOV。</li>
+    </ol>
+    <div class="info-box error">
+      双 PF 分给两台虚机时，任意一台里跑 <code>mlxfwreset</code>、卸驱动或虚机硬重启，可能复位整颗芯片，另一台掉网。固件升级安排在两台都关机、只开一台维护窗口做。
+    </div>
+    <p>你的主机能不能拆开，必须先做下一节的判定测试，不要直接假设课程环境可复现。</p>
+  </div>
+</section>
+
+<section class="section" id="pf-test">
+  <div class="section-header">5.4 双 PF 直通判定测试（先做完再装 Ubuntu）</div>
+  <div class="section-content">
+    <p>课程能跑，不代表你的主板也能跑。能否成功取决于 IOMMU 分组和 ESXi 是否允许两个 Function 分给不同虚机，而不只是网卡型号。</p>
+    <h3>IOMMU 是什么（为什么直通必须有它）</h3>
+    <p><strong>IOMMU（Input-Output Memory Management Unit，输入输出内存管理单元）</strong>是给 PCIe 设备用的“内存地址翻译和隔离单元”。Intel 叫 VT-d，AMD 叫 AMD-Vi。</p>
+    <table>
+      <thead><tr><th>对象</th><th>谁用的地址翻译</th><th>作用</th></tr></thead>
+      <tbody>
+        <tr><td>CPU 的 MMU</td><td>CPU 访问内存</td><td>把进程 / 虚机看到的虚拟地址翻译成物理地址，并隔离不同进程或虚机</td></tr>
+        <tr><td>IOMMU</td><td>PCIe 设备做 DMA 访问内存</td><td>把设备看到的 IO 地址翻译成物理地址，只允许访问被授权的区域，越界访问被拦截</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><strong>没有 IOMMU 时：</strong>设备 DMA 可以直接读写任意物理内存。把网卡直通给虚机，等于让虚机的驱动可以直接改宿主机内存，不安全，ESXi 会拒绝直通。</li>
+      <li><strong>有 IOMMU 时：</strong>ESXi 为直通设备建立一张 DMA 映射表，只允许网卡访问分给这台虚机的内存。这就是直通能安全工作的前提。</li>
+      <li><strong>IOMMU 组（IOMMU group）：</strong>硬件能隔离的最小单位。同一组里的设备之间没有隔离，只能整组分给同一台虚机。这就是上面 T-PF1 / T-PF2 在判断两个 PF 能否分给两台虚机的原因。</li>
+    </ul>
+    <p><strong>在本实验里的作用：</strong></p>
+    <ol>
+      <li>BIOS 必须打开 VT-d 或 AMD-Vi，ESXi 才能做 PCI 直通（见第 5 节的前提表）。</li>
+      <li>两个 PF（Port0 与 Port1）能否分给两台虚机，取决于它们是否在不同的 IOMMU 组。</li>
+      <li>RoCE 的 DMA 也要经过 IOMMU 翻译，可能有少量额外开销。本实验没有单独测量这部分，不作结论。</li>
+    </ol>
+    <pre><code># 宿主机或裸机 Linux 上确认 IOMMU 已启用（虚机里通常看不到，虚机没有 vIOMMU）
+dmesg | grep -i -E 'DMAR|IOMMU|AMD-Vi' | head
+ls /sys/kernel/iommu_groups/ | wc -l</code></pre>
+
+    <h3>什么叫双 PF 直通</h3>
+    <ul>
+      <li><strong>PF（Physical Function）</strong>：PCIe 上一个完整功能，有自己的配置空间。双口卡在宿主机上是两个 PF：<code>xx:00.0</code> 和 <code>xx:00.1</code>，各对应一个物理口。</li>
+      <li><strong>直通</strong>：ESXi 把该 PCI 功能整份交给一台虚机，客机驱动直接操作硬件；IOMMU 隔离 DMA。</li>
+      <li><strong>双 PF 直通</strong>：两个 PF 分别给两台虚机。VM-A 独占一个口，VM-B 独占另一个口，都不经过 vSwitch。</li>
+    </ul>
+    <div class="topo">ESXi 主机
+ ConnectX-4 Lx（同一颗 ASIC、同一套固件、同一条 PCIe 链路）
+   xx:00.0  PF / Port0  ──直通──►  VM-A
+   xx:00.1  PF / Port1  ──直通──►  VM-B</div>
+    <p>SR-IOV 不同：从一个 PF 切出 VF，VF 有独立 Requester ID，更容易分给多台虚机，但 PF 仍留在 ESXi，客机功能不如完整 PF。</p>
+    <p>平台因素：两个 PF 若落在<strong>同一个 IOMMU 组</strong>（常见于消费级主板、根端口无 ACS），ESXi 只能整组分给一台虚机。服务器平台（Xeon / EPYC）拆开的概率更高。多功能设备若被标成功能依赖，也必须绑同一台虚机。参见 Broadcom <a href="https://knowledge.broadcom.com/external/article?articleNumber=312208">VMDirectPath 要求</a>。</p>
+
+    <h3>测试 T-PF1：ESXi 上看直通清单</h3>
+    <p>SSH 到 ESXi（不是虚机）。把两个 Function 从 vSwitch 拿掉后再查。</p>
+    <pre><code>esxcli hardware pci list | grep -i -A8 -E 'Mellanox|ConnectX'
+esxcli hardware pci pcipassthru list
+# 记下两行的 Bus:Dev.Func、Passthrough Capable、Dependent Device
+# vmkchdev 输出的是十六进制 Vendor:Device ID，不含 "Mellanox" 字样；Mellanox 的 Vendor ID 是 15b3
+vmkchdev -l | grep 15b3</code></pre>
+    <p><strong>通过：</strong>两条 Mellanox 记录都能标 Passthrough，且没有「必须和另一个 Function 一起分配」的依赖。<strong>失败：</strong>只有一条、或 Dependent 指向另一个 Function → 不要硬拆，转 5.2 SR-IOV。</p>
+
+    <h3>测试 T-PF2：Linux 预检 IOMMU 组（可选，同一台物理机）</h3>
+    <p>BIOS 打开 VT-d / AMD-Vi。用 Ubuntu Live USB 启动，或暂时把卡交给一台临时 Linux 虚机之外的裸机环境。这是 Linux 的分组，不完全等于 ESXi，但能排除「根本拆不开」的平台。</p>
+    <pre><code>lspci -nn | grep -i mellanox
+# 例：03:00.0  [15b3:1015]    03:00.1  [15b3:1015]
+
+for g in /sys/kernel/iommu_groups/*/devices/*; do
+  echo "$(echo $g | cut -d/ -f5)  $(basename $g)  $(lspci -s $(basename $g) -nn 2>/dev/null | head -1)"
+done | grep -iE 'mellanox|15b3'</code></pre>
+    <p><strong>通过：</strong><code>00.0</code> 和 <code>00.1</code> 落在<strong>两个不同的 group</strong>。<strong>失败：</strong>同一 group → 双 PF 直通希望很小，准备 SR-IOV。</p>
+
+    <h3>测试 T-PF3：ESXi 上真正勾选并双机开机</h3>
+    <ol>
+      <li>主机 → PCI Devices → 两个 Mellanox Function 都 Toggle Passthrough → <strong>重启宿主机</strong>。</li>
+      <li>两台虚机先不要同时加设备。VM-A 只添加 <code>xx:00.0</code>，内存全预留，开机。客机 <code>lspci -nn | grep -i mellanox</code> 应看到一块网卡。</li>
+      <li>保持 VM-A 运行，VM-B 只添加 <code>xx:00.1</code>，内存全预留，开机。</li>
+    </ol>
+    <pre><code># 两台虚机各自执行
+lspci -nn | grep -i mellanox
+# 期望每台恰好 1 个 Ethernet controller，Device ID 15b3:1015（Lx）
+# 课程现象：虚机内部都显示成 03:00.0，这是正常的，客机 BDF 不必等于宿主机</code></pre>
+    <p><strong>通过：</strong>两台同时开机，各自看到自己的 PF。<strong>失败：</strong>第二台报无法连接 PCI 设备、或 ESXi 强制两个 Function 绑同一台 VM → 停双 PF，改 SR-IOV。</p>
+
+    <h3>测试 T-PF4：运行期隔离（两台都起来之后）</h3>
+    <pre><code># 两台都装好驱动后：
+# 1) VM-B 保持 ping / rdma link UP
+# 2) 只重启 VM-A（不要在 VM-A 里跑 mlxfwreset）
+# 3) 看 VM-B 的数据口是否仍 UP、SSH 管理口是否仍在</code></pre>
+    <p><strong>通过：</strong>VM-A 普通重启后 VM-B 的 RoCE 口仍在。<strong>降级通过：</strong>能同时开机，但一台硬重启会拖死另一台 → 仍可用双 PF，固件/复位必须维护窗口操作。<strong>失败：</strong>无法双机共存。</p>
+
+    <h3>判定表（填进实验记录）</h3>
+    <table>
+      <thead><tr><th>项</th><th>记录</th></tr></thead>
+      <tbody>
+        <tr><td>主机 CPU / 主板</td><td></td></tr>
+        <tr><td>ESXi 版本</td><td></td></tr>
+        <tr><td>卡型号 / lspci -nn</td><td></td></tr>
+        <tr><td>T-PF1 依赖 / Capable</td><td>通过 / 失败</td></tr>
+        <tr><td>T-PF2 IOMMU 组（可选）</td><td>两组 / 同组 / 未测</td></tr>
+        <tr><td>T-PF3 双机同时开机</td><td>通过 / 失败</td></tr>
+        <tr><td>T-PF4 一台重启另一台</td><td>通过 / 降级 / 失败</td></tr>
+        <tr><td>最终路径</td><td>双 PF 直通 / SR-IOV</td></tr>
+      </tbody>
+    </table>
+    <table>
+      <thead><tr><th>结果</th><th>怎么走</th></tr></thead>
+      <tbody>
+        <tr><td>T-PF1+T-PF3 通过</td><td>按课程走双 PF，继续第 6 节装 Ubuntu</td></tr>
+        <tr><td>T-PF1 或 T-PF3 失败</td><td>取消 PF 直通，改第 5.2 节 SR-IOV</td></tr>
+        <tr><td>仅 T-PF4 降级</td><td>双 PF 可用；禁止客机 mlxfwreset；两台不要同时做驱动卸载</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box">
+      这一节只判定「两台虚机能不能各拿一个物理口」。RoCE、GID、带宽仍按第 11 节之后的清单做。不要在判定阶段刷固件。
+    </div>
+  </div>
+</section>
+
+<section class="section" id="vm">
+  <div class="section-header">6. Ubuntu 虚机规格</div>
+  <div class="section-content">
+    <table>
+      <thead><tr><th>项</th><th>VM-A（ubuntu1）/ VM-B（ubuntu2）</th></tr></thead>
+      <tbody>
+        <tr><td>OS ISO</td><td>ubuntu-26.04.1-live-server-amd64.iso</td></tr>
+        <tr><td>vCPU / 内存</td><td>2 vCPU 可完成功能测试；带宽或多流测试时 CPU 打满就升到 4。内存 ≥ 8 GB，<strong>全预留</strong>（直通强制）</td></tr>
+        <tr><td>磁盘</td><td>≥ 40 GB；建议厚置备延迟置零，控制器 PVSCSI</td></tr>
+        <tr><td>网卡 1</td><td>VMXNET3 → 管理端口组。<strong>安装时只留这一块网卡</strong></td></tr>
+        <tr><td>网卡 2</td><td>PCI 直通 PF（01:00.0 / 01:00.1）。<strong>装完系统、关机后再添加</strong>，不要挂在安装器里</td></tr>
+        <tr><td>固件</td><td>EFI；不开嵌套虚拟化</td></tr>
+        <tr><td>安装卡住</td><td>卡在 <code>install kernel</code> 时：先用 Ctrl+Alt+F2（Mac 为 Control+Option+Fn+F2）切到 shell，看 <code>/var/log/installer/curtin-install.log</code> 是否还在变化。仍在变化就等待；确认卡死则只重装系统盘，不必重建 VM</td></tr>
+      </tbody>
+    </table>
+    <p>安装完成后只用管理 IP SSH 进去，之后再配 RoCE 口。</p>
+    <pre><code>sudo apt-get update
+sudo apt-get install -y pciutils iproute2 ethtool net-tools curl gnupg lsb-release</code></pre>
+  </div>
+</section>
+
+<section class="section" id="netplan">
+  <div class="section-header">7. 双平面网络（先锁死控制面）</div>
+  <div class="section-content">
+    <p>用 <code>ip -br link</code> 分清哪块是 VMXNET3、哪块是 mlx5。VMXNET3 驱动是 <code>vmxnet3</code>；ConnectX 是 <code>mlx5_core</code>。</p>
+    <pre><code>ip -br link
+ethtool -i ens34     # driver: vmxnet3  ← 控制面
+ethtool -i ens64np0     # driver: mlx5_core ← 数据面（名字以实际为准）</code></pre>
+    <h3>VM-A <code>/etc/netplan/01-lab.yaml</code></h3>
+    <div class="info-box warning">管理网地址已按实机填写：VM-A 管理口 <code>192.168.50.89</code>，VM-B 为 <code>192.168.50.68</code>。默认网关为 <code>192.168.50.1</code>（已确认）。</div>
+    <pre><code>network:
+  version: 2
+  ethernets:
+    ens34:
+      addresses: [192.168.50.89/24]
+      routes:
+        - to: default
+          via: 192.168.50.1
+      nameservers:
+        addresses: [192.168.50.1]
+    ens64np0:
+      addresses: [192.168.20.11/24]
+      mtu: 9000
+      # 故意不写 gateway4 / default 路由</code></pre>
+    <h3>VM-B</h3>
+    <p>管理 <code>192.168.50.68/24</code>，RoCE <code>192.168.20.12/24</code>，同样只有管理口有 default route。<strong>注意：VM-B 的数据口是 <code>ens64np1</code></strong>，下面的 yaml 要把 <code>ens64np0</code> 换成 <code>ens64np1</code>。</p>
+    <pre><code>sudo netplan apply
+ip route            # default 只能经由 ens34
+ping -c 2 192.168.50.68</code></pre>
+    <h3>把 SSH 钉在管理口</h3>
+    <pre><code># /etc/ssh/sshd_config.d/mgmt.conf
+ListenAddress 192.168.50.89
+# VM-B 写成 192.168.50.68
+
+sudo systemctl restart ssh</code></pre>
+    <h3>从源上禁止控制面误用 RoCE 口</h3>
+    <pre><code># 不让 NetworkManager/云-init 改 mlx 口（若存在）
+# 应用侧环境变量（写入 ~/.bashrc 或 systemd Environment）
+export NCCL_SOCKET_IFNAME=ens34
+export OMPI_MCA_oob_tcp_if_include=ens34
+export OMPI_MCA_btl_tcp_if_include=ens34
+export UCX_NET_DEVICES=rocep3s0:1   # 重启前为 mlx5_0:1
+# SSH 配置 Prefer 管理地址
+# ~/.ssh/config
+# Host vm-b
+#   HostName 192.168.50.68</code></pre>
+    <p><code>ib_send_bw</code> 客户端填写的对端 IP 仍是 <strong>192.168.20.x</strong>（RDMA CM / GID 解析需要）。这是数据面地址，与 SSH 无关：你是从管理口登录后在本机发起测试。</p>
+  </div>
+</section>
+
+<section class="section" id="drivers">
+  <div class="section-header">8. 驱动与工具（Ubuntu 26.04：内核 mlx5 + 官方源，不装 DOCA）</div>
+  <div class="section-content">
+    <div class="info-box warning">
+      <strong>为什么不用 DOCA：</strong>NVIDIA DOCA 2.9.0 与 3.2.3 的 apt 仓库只有 <code>ubuntu22.04</code> 与 <code>ubuntu24.04</code>，<strong>没有 <code>ubuntu26.04</code>（resolute）</strong>，因此本版本只用内核 mlx5 与 26.04 官方源。
+    </div>
+    <h3>8.1 确认内核驱动</h3>
+    <pre><code>uname -r                                     # 实测 7.0.0-44-generic
+modinfo mlx5_core | grep -E '^(version|filename)'
+ethtool -i ens64np0 | grep -E 'driver|firmware'   # driver: mlx5_core</code></pre>
+    <h3>8.2 确认 RDMA 包来自 26.04 官方源（两台都做）</h3>
+    <pre><code>apt-cache policy rdma-core libibverbs1 perftest
+dpkg -l | grep -E 'rdma-core|libibverbs1|perftest'</code></pre>
+    <p>应为 <code>rdma-core 61.0-2ubuntu3</code>、<code>libibverbs1 61.0-2ubuntu3</code>、<code>perftest 25.01.0</code>，版本号中不含 <code>2410mlnx</code>。若不一致，见附录 A。</p>
+    <h3>8.4 安装测试工具</h3>
+    <pre><code>sudo apt-get install -y rdma-core ibverbs-utils infiniband-diags rdmacm-utils \
+    perftest qperf iperf3 mstflint
+command -v ib_write_bw ib_write_lat ib_send_bw ibv_devinfo rdma mst mlxconfig</code></pre>
+    <div class="info-box">iperf3 安装时弹出 "Start iperf3 as a daemon automatically?" 选 <strong>No</strong>，它只在做 TCP 对照时手动运行。</div>
+    <div class="info-box warning">
+      <strong>固件配置工具是否必需：本实验不必需。</strong>在 26.04 上它是 <code>mstflint</code> 包里的 <code>mstconfig</code>（不是 <code>mlxconfig</code>）。
+      它只用来查看或修改固件配置（口类型、SR-IOV、固件级 QoS 参数等）。RoCE 收发、perftest、<code>rdma link</code> 都不依赖它。
+      ubuntu1 上 <code>mstflint 4.33.0</code> 已安装，但没有 <code>mlxconfig</code> 和 <code>mst</code> 命令，这是正常的；直接用 <code>mstconfig -d &lt;PCI 地址&gt;</code> 即可。
+    </div>
+    <div class="info-box">
+      <strong>将来测 QoS（PFC / ECN / ETS）需要的工具（待确认，本实验尚未做）：</strong>
+      <table>
+        <thead><tr><th>用途</th><th>工具 / 包</th><th>26.04 状态</th></tr></thead>
+        <tbody>
+          <tr><td>看 pause / PFC / ECN 计数器</td><td><code>ethtool -S</code>、<code>ethtool -a</code>（已安装）</td><td>有</td></tr>
+          <tr><td>配置 PFC、ETS、DSCP→优先级映射（APP）</td><td><code>dcb</code>（iproute2 子命令）</td><td>待 <code>dpkg -S $(command -v dcb)</code> 确认所属包</td></tr>
+          <tr><td>流量类别、队列映射</td><td><code>tc</code>（iproute2）</td><td>有</td></tr>
+          <tr><td>DCBX 自动协商（需要交换机或对端配合时）</td><td><code>lldpad</code> / <code>lldptool</code></td><td>待 <code>apt-cache policy lldpad</code> 确认</td></tr>
+          <tr><td>固件级 PFC / ECN / DCQCN 参数</td><td><code>mstflint</code> 的 <code>mlxconfig</code> / <code>mlxreg</code></td><td>有（4.33.0）</td></tr>
+          <tr><td>ECN / DCQCN 运行时参数</td><td>内核 sysfs：<code>/sys/class/net/&lt;netdev&gt;/ecn/roce_np/</code>、<code>roce_rp/</code></td><td>待在测试时确认路径</td></tr>
+          <tr><td><code>mlnx_qos</code></td><td>属于 <code>mlnx-tools</code>，依赖 DOCA / OFED</td><td><strong>无</strong>，26.04 官方源没有</td></tr>
+        </tbody>
+      </table>
+      <p><strong>重要限制：</strong>没有交换机时，PFC 可以在两端点对点配置，但 ECN 的 CE 标记需要交换机或对端拥塞点才会产生；所以无交换机的 QoS 测试只能验证配置生效（计数器、pause 帧），不能验证拥塞控制效果。</p>
+    </div>
+    <h3>8.5 工具对照：课程 DOCA 与本版本</h3>
+    <table>
+      <thead><tr><th>工具</th><th>课程（DOCA-OFED）</th><th>本版本（26.04）</th></tr></thead>
+      <tbody>
+        <tr><td><code>ibv_devinfo</code> / <code>rdma link</code></td><td>有</td><td>有（rdma-core 61.0）</td></tr>
+        <tr><td><code>ib_write_bw</code> / <code>ib_write_lat</code></td><td>有</td><td>有（perftest 25.01.0）</td></tr>
+        <tr><td><code>mst</code> / <code>mlxconfig</code></td><td>有</td><td>有（mstflint 4.33.0）</td></tr>
+        <tr><td><code>ibdev2netdev</code></td><td>有</td><td><strong>没有</strong>，用 <code>rdma link show</code> 代替</td></tr>
+        <tr><td><code>mlxlink</code></td><td>有</td><td><strong>没有</strong>。<code>dpkg -L mstflint | grep mlxlink</code> 无输出（已确认）。改用 <code>ethtool -S</code> / <code>ethtool --show-fec</code>，见第 12.3 节</td></tr>
+        <tr><td><code>mlnx_qos</code></td><td>有</td><td>无（本实验不做 PFC，不需要）</td></tr>
+        <tr><td><code>ofed_info</code></td><td>有</td><td>无；用 <code>modinfo mlx5_core</code> 和 <code>dpkg -l rdma-core</code> 代替</td></tr>
+        <tr><td><code>show_gids</code></td><td>有</td><td><strong>没有</strong>（属 OFED / mlnx-tools）。用 sysfs 循环代替，见第 10、15 节</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box">两台虚机的 <code>rdma-core</code>、<code>libibverbs1</code>、<code>perftest</code> 版本号必须一致：<code>dpkg -l rdma-core libibverbs1 perftest | grep ^ii</code> 对比。</div>
+  </div>
+</section>
+
+
+
+<section class="section" id="fw">
+  <div class="section-header">9. 固件、口类型、FEC（可选，本次实验未执行）</div>
+  <div class="section-content">
+    <div class="info-box">
+      <strong>本次跳过此节，原因如下：</strong>
+      ① 口类型已经是 Ethernet：<code>ibv_devinfo</code> 的 <code>link_layer: Ethernet</code>，<code>rdma link show</code> 显示 netdev 为 <code>ens64np1</code>，不需要 <code>LINK_TYPE_Px=2</code>。
+      ② 25G 链路已 UP，并跑出 24.5 Gb/s（约 98% 线速），未调整 FEC。
+      ③ 第 10 节及之后的步骤不依赖 <code>mlxconfig</code> 的查询结果。
+      仅在以下情况再回到本节：口类型显示 InfiniBand、链路 flapping 或只能 10G、需要刷固件。
+    </div>
+    <div class="info-box warning">
+      <strong>ConnectX-4 Lx 不能改成 InfiniBand。</strong>
+      Lx 系列是纯以太网（EN）芯片，没有 VPI 功能，<code>LINK_TYPE_Px</code> 参数不存在或无效。只有 ConnectX-4（非 Lx）的 VPI 卡才能在 Ethernet 与 InfiniBand 之间切换。
+      若要用 IB，需要更换为 VPI 卡，并且 IB 还要有 Subnet Manager（如 opensm）才能工作，直连 DAC 也不例外。
+      本实验用 RoCEv2，口类型保持 Ethernet 即可。
+      <pre><code># 确认卡型号（Lx 通常为 15b3:1015；ConnectX-4 为 15b3:1013）
+lspci -nn | grep -i mellanox
+# Ubuntu 26.04 的 mstflint 包（4.33.0）提供的是 mstconfig / mstflint，没有 mlxconfig，也没有 mst 启动脚本。
+dpkg -L mstflint | grep -E '/s?bin/'
+# 实测 PCI 地址：ubuntu1 = 0000:03:00.0（ConnectX-4 Lx）；ubuntu2 应是同卡另一口 0000:03:00.1
+lspci -D | grep -i mellanox
+# 下面这条在本实验环境下会失败（见下方实测记录），仅作对照
+sudo mstconfig -d 0000:03:00.0 query</code></pre>
+      <div class="info-box warning">
+        <strong>实测（ubuntu1，2026-11-23）：</strong>
+        <code>sudo mstconfig -d 0000:03:00.0 query</code> 报错
+        <code>Failed to open new_id file: /sys/bus/pci/drivers/vfio-pci/new_id</code> /
+        <code>write offset: Bad file descriptor</code>。
+        原因：设备已由 ESXi 直通进虚机，并绑定在 guest 的 <code>mlx5_core</code> 上；
+        <code>mstconfig</code> 试图把设备改绑到 <code>vfio-pci</code> 做配置访问，在直通虚机里行不通。
+        <strong>本实验不需要修这个错误</strong>——Lx 口类型固定为 Ethernet，RoCE 也不依赖 <code>mstconfig</code>。
+        若将来必须改固件配置，需要在维护窗口操作（两台虚机都关机，只开一台，并可能要先卸掉 <code>mlx5_core</code>），风险高，本手册不展开步骤。
+      </div>
+      <p>可读的替代手段（不依赖改绑）：</p>
+      <pre><code># 固件版本、驱动绑定（不改配置）
+ethtool -i ens64np0
+ls -l /sys/bus/pci/devices/0000:03:00.0/driver
+# 固件烧录/查询类工具（能否在直通虚机里成功，本实验未验证）
+sudo mstflint -d 0000:03:00.0 q</code></pre>
+      <p>旧版文档里的 <code>mlxconfig</code>、<code>mst start</code>、<code>/dev/mst/mt4117_pciconf0</code> 是 NVIDIA 的 MFT 写法；Ubuntu 的 <code>mstflint</code> 包里没有这些。</p>
+    </div>
+    <div class="info-box warning">只开一台虚机做 <code>mlxconfig</code> / 刷固件，另一台保持关机。改完冷启动两台。工具来自 <code>mstflint</code>（26.04 官方源）。</div>
+    <pre><code>sudo mst start
+sudo mst status -v
+# DEVICE 类似 /dev/mst/mt4117_pciconf0 （Lx）或 mt4115（CX-4）
+
+sudo mlxconfig -d /dev/mst/mt4117_pciconf0 query | egrep 'LINK_TYPE|PCI_DOWNSTREAM|SRIOV|ROCE'</code></pre>
+    <h3>VPI 卡必须改成 Ethernet</h3>
+    <p>ConnectX-4 VPI 出厂可能是 IB。Lx 只有以太网，可跳过。</p>
+    <pre><code>sudo mlxconfig -d /dev/mst/mt4117_pciconf0 set LINK_TYPE_P1=2 LINK_TYPE_P2=2
+# 2 = Ethernet, 1 = InfiniBand
+# 需要 reboot / mlxfwreset 才生效。双虚机场景直接 reboot 两台。</code></pre>
+    <h3>FEC 是什么，怎么查看</h3>
+    <p><strong>FEC（Forward Error Correction，前向纠错）</strong>是在发送端给数据加上冗余校验码，接收端用它修正传输中出现的少量比特错误，而不是靠重传。25G 以太网的 DAC 线缆常用 RS-FEC（Reed-Solomon，IEEE 802.3by CL108），也可能用 BASE-R FEC（CL74）或不启用。</p>
+    <ul>
+      <li><strong>作用：</strong>25G 速率高，线缆上的误码率较高时，FEC 可以把误码修正掉，避免 CRC 错误和丢包。</li>
+      <li><strong>要求：</strong>链路两端的 FEC 模式必须一致。一端开 RS-FEC、另一端关闭，链路可能起不来，或者出现 flapping，或只能跑 10G。</li>
+      <li><strong>代价：</strong>FEC 本身会增加一点时延；纠错前的错误（Raw）和纠错后仍残留的错误（Effective）是两个不同的指标。</li>
+    </ul>
+    <pre><code># 1. 链路与速率（两端都看）
+ethtool ens64np0 | grep -E 'Speed|Link detected'
+# 2. 当前 FEC 模式与可选模式
+ethtool --show-fec ens64np0
+# 3. FEC 纠错统计（若驱动支持；Corrected 持续增长说明线缆质量边缘，Uncorrectable 应为 0）
+ethtool -I ens64np0 | grep -i -E 'fec|corrected|uncorrect'
+# 4. 物理层错误计数
+ethtool -S ens64np0 | grep -E 'error|symbol|crc|discard'</code></pre>
+    <p>判断：两端 <code>ethtool --show-fec</code> 的 <code>Active FEC encoding</code> 应一致；<code>Uncorrectable</code> 不应增长。</p>
+    <h3>链路与 FEC（两端都做）</h3>
+    <pre><code>ethtool ens64np0
+ethtool --show-fec ens64np0
+# 若一边 UP 一边 DOWN，25G 可尝试：
+sudo ethtool --set-fec ens64np0 encoding rs
+# 或双方都关 FEC 做排查（仅实验）：
+# sudo ethtool --set-fec ens64np0 encoding off</code></pre>
+  </div>
+</section>
+
+<section class="section" id="roce">
+  <div class="section-header">10. 确认 RoCEv2 可用（无需单独启用）</div>
+  <div class="section-content">
+    <div class="info-box"><strong>这一节没有需要「启动」的步骤。</strong>ConnectX-4 Lx 只做 Ethernet，RoCEv2 不是交换机或网卡上的开关。驱动（mlx5_ib）在数据口配好 IP 后，会自动在 GID 表里为这个 IP 生成 RoCE v1 / RoCE v2 两类条目。本节只做一件事：<strong>核对 GID 表里有没有 RoCE v2 条目，并记下它的索引号</strong>，之后 perftest 的 <code>-x</code> 参数就填这个索引。</div>
+    <h3>GID 与索引号是什么</h3>
+    <ul>
+      <li><strong>GID</strong>（Global Identifier）是 RDMA 层的地址，128 bit。RoCE 下它由数据口的 IP 派生，所以改 IP，GID 表会跟着变。</li>
+      <li><strong>GID 表</strong>是每个端口上的一张数组，每一行是一条 GID 条目，行号就是<strong>索引</strong>（从 0 开始）。</li>
+      <li>程序（perftest、NCCL）不直接传整串 GID，而是传行号。<code>-x 3</code> 的意思是：「使用 GID 表第 3 行」。</li>
+    </ul>
+    <h3>为什么第 3 行是 RoCE v2</h3>
+    <p>内核对同一个地址会各生成一条 RoCE v1 条目和一条 RoCE v2 条目，行号按内核枚举顺序排列，而不是按「RoCE v2 放第 3 位」设计的。课程给出的典型排列如下（本实验只实测了第 3 行，其余行以你自己的 sysfs 输出为准）：</p>
+    <table>
+      <thead><tr><th>索引</th><th>地址</th><th>类型</th><th>用途</th></tr></thead>
+      <tbody>
+        <tr><td>0</td><td><code>fe80::…</code>（链路本地）</td><td>RoCE v1</td><td>不用</td></tr>
+        <tr><td>1</td><td><code>fe80::…</code>（链路本地）</td><td>RoCE v2</td><td>不用（链路本地地址不能跨子网路由）</td></tr>
+        <tr><td>2</td><td><code>::ffff:192.168.20.x</code>（IPv4 映射）</td><td>RoCE v1</td><td>不用</td></tr>
+        <tr><td>3</td><td><code>::ffff:192.168.20.x</code>（IPv4 映射）</td><td><strong>RoCE v2</strong></td><td><strong>本实验使用</strong></td></tr>
+      </tbody>
+    </table>
+    <p>所以「3」只是行号，不是版本号；「RoCE v2」是第 3 行这条条目的类型。换机器、改 IP、驱动或内核不同，行号可能变，<strong>必须在每台虚机上重新查</strong>。</p>
+    <h3>怎么查</h3>
+    <p>实测：GID 索引 3 为 <code>::ffff:192.168.20.x</code>，类型 RoCE v2，perftest 的 <code>-x 3</code> 可以直接使用。</p>
+    <div class="info-box warning"><strong>已确认：</strong><code>show_gids</code> 属于 OFED / <code>mlnx-tools</code>，不在 26.04 官方 <code>rdma-core</code> 里（<code>command not found</code>）。不要为查 GID 去装 DOCA。用下面的 sysfs 循环代替。</div>
+    <pre><code>DEV=$(ls /sys/class/infiniband | head -1)   # 实测多为 rocep3s0
+echo "RDMA dev=$DEV"
+for i in 0 1 2 3; do
+  echo "GID[$i] $(cat /sys/class/infiniband/$DEV/ports/1/gids/$i) $(cat /sys/class/infiniband/$DEV/ports/1/gid_attrs/types/$i 2>/dev/null)"
+done
+# 期望：GID[3] 类型 RoCE v2，末 32 bit 映射数据口 IPv4（如 192.168.20.11 → c0a8:140b）</code></pre>
+    <p>确认没有 FC / FCoE 设备（与课程一致）：</p>
+    <pre><code># 1) FC 主机适配器：期望无输出（2>/dev/null 会把"目录不存在"的报错也隐藏，所以空输出 = 没有 FC HBA）
+ls /sys/class/fc_host 2>/dev/null
+# 2) FCoE 相关内核模块：期望无输出
+lsmod | grep -i -E 'fcoe|libfc' || echo "无 fcoe/libfc 模块已加载"</code></pre>
+    <div class="info-box"><strong>解读：</strong>两条都为空是正常的。这个实验没有 FC 存储，也没有 FCoE 配置。第 2 条用 <code>lsmod</code> 比用 <code>ip -d link</code> 更可靠，因为 <code>ip -d link</code> 通常不会在网口详情里标出 "fcoe"。</div>
+    <p>无交换机时不配 PFC。数据口 MTU 9000，RDMA 的 active_mtu 自动为 4096（原因见第 14 节：两者不是同一层的 MTU，RDMA 只认 256…4096 这几档）。</p>
+    <pre><code>ip link show ens64np0 | grep mtu
+cat /sys/class/infiniband/$DEV/ports/1/gid_attrs/ndevs/0   # 应显示数据口名，如 ens64np0</code></pre>
+  </div>
+</section>
+
+<section class="section" id="layers">
+  <div class="section-header">11. 四层对应：物理网卡 → 网口 → RDMA → GID</div>
+  <div class="section-content">
+    <p>课程 3.2：同一块 ConnectX-4 Lx 在四层各有一个名字。先填自己的表，后续命令不要混用 <code>mlx5_0</code> 和 <code>ens64np0</code>。</p>
+    <table>
+      <thead><tr><th>层</th><th>问什么</th><th>本实验怎么填（示例，以实机为准）</th></tr></thead>
+      <tbody>
+        <tr><td>1 物理层</td><td>PCI 上是谁</td><td>ConnectX-4 Lx <code>MT27710</code>，<code>lspci -nn</code> 见 <code>15b3:1015</code>，BDF（Bus:Device.Function）如 <code>03:00.0</code></td></tr>
+        <tr><td>2 网络层</td><td>Linux 网口、MAC、IP、MTU</td><td>数据口 <code>ens64np0</code>，VM-A <code>192.168.20.11/24</code>，MTU 9000；管理口 <code>ens34</code> 不进这张表</td></tr>
+        <tr><td>3 RDMA 层</td><td>verbs 设备 / 端口 / 绑定</td><td><code>rdma link</code>：<code>mlx5_0/1</code> 或持久名 <code>rocep3s0/1</code>，<code>ACTIVE</code> + <code>LINK_UP</code>，netdev=<code>ens64np0</code></td></tr>
+        <tr><td>4 GID 层</td><td>RDMA 全局地址</td><td>RoCEv2 + 数据口 IPv4，通常是 GID[3]：<code>0000:…:ffff:c0a8:140b</code> 对应 192.168.20.11</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box">
+      <strong>为什么要持久名：</strong>课程把设备固定成 <code>rocep3s0</code>（PCI 03:00.0 功能 0），避免重装驱动后 <code>mlx5_0</code> 指到另一张卡。udev：<code>rdma_rename %k NAME_PCI</code>。换槽位后必须重核绑定。
+    </div>
+    <pre><code># 可选：按 PCI 位置命名（与课程 3.5.1 知识卡一致）
+# /etc/udev/rules.d/70-persistent-rdma.rules 示例思路：
+# ACTION=="add", SUBSYSTEM=="infiniband", PROGRAM="rdma_rename %k NAME_PCI"
+# 改完 reboot，用 rdma link / ibdev2netdev 确认</code></pre>
+  </div>
+</section>
+
+<section class="section" id="pci">
+  <div class="section-header">12. 物理层：PCIe 识别与光链路质量</div>
+  <div class="section-content">
+    <h3>12.1 lspci（课程 ①-1）</h3>
+    <pre><code>lspci -nn | grep -iE 'nvidia|mellanox'
+# CX-4 Lx RoCE：Ethernet controller [0200] ... MT27710 [ConnectX-4 Lx] [15b3:1015]
+# CX-4（非 Lx）常见 [15b3:1013]
+# 若还有 ConnectX-5 IB：[15b3:1017] —— 本实验可以忽略，不要拿去配 RoCE</code></pre>
+    <p>课程里两台 Worker 直通后，<strong>虚机内部都显示 03:00.0</strong>，因为每台只看到自己那一个 Function。宿主机上才是 00.0 和 00.1。</p>
+    <h3>12.2 ethtool 速率（课程 ①-2）</h3>
+    <pre><code>DATA=ens64np0   # 换成你的数据口
+ethtool $DATA | grep -E 'Speed|Link detected|FEC'
+# 期望 25G 卡：Speed: 25000Mb/s   Link detected: yes</code></pre>
+    <h3>12.3 mlxlink：模块、误码、掉链（课程 ①-3 / ①-4）— 本实验不可用，已跳过</h3>
+    <div class="info-box warning"><strong>已确认：</strong>Ubuntu 26.04 的 mstflint 4.33.0 包内没有 <code>mlxlink</code>（<code>dpkg -L mstflint | grep mlxlink</code> 无输出）。本节不执行，改用下面的命令看物理层错误计数。</div>
+    <pre><code>ethtool -S $DATA | grep -i -E 'err|drop|discard|crc|phy|link' | grep -v ': 0$'
+# 输出为空（或只有 0）表示没有错误计数；非零时再查线缆、插口、FEC 设置
+ethtool --show-fec $DATA
+ethtool $DATA | grep -E 'Speed|Link detected'</code></pre>
+    <p>课程里 <code>mlxlink</code> 能看的光模块功率、Raw/Effective BER 等，在本环境里无法从 guest 直接读取。DAC 线缆无光功率，这一项本来也不适用。</p>
+    <div class="info-box warning">mlxfwreset / LINK_TYPE 改的是整颗芯片。课程写明：Worker1 上复位 ConnectX-5 会同时中断同卡另一口上的 Worker2。RoCE 双口卡同样适用。</div>
+  </div>
+</section>
+
+<section class="section" id="l2">
+  <div class="section-header">13. 网络层：MAC、IP、巨帧、互通</div>
+  <div class="section-content">
+    <p>课程 3.4：数据口 Ethernet MTU <strong>持久写成 9000</strong>。无交换机则没有「交换机 9216」那一档；两端主机都 9000 即可。</p>
+    <pre><code>DATA=ens64np0
+# 持久 MTU（课程用 netplan set；也可写在 yaml 里）
+sudo netplan set ethernets.$DATA.mtu=9000
+sudo netplan generate && sudo netplan apply
+cat /sys/class/net/$DATA/mtu    # 必须 9000
+# 若提示 Open vSwitch 未运行：课程说明可忽略，只要回读已是 9000
+
+ip -br link show $DATA          # UP + MAC
+ip -br addr show $DATA          # 192.168.20.x/24；fe80:: 是链路本地
+
+# 课程 ②-4：指定数据口 ping，证明的是 IP 不是 RDMA
+ping -c 2 -W 1 -I $DATA 192.168.20.12</code></pre>
+    <p>IPv4 映射 GID 的末 32 bit 就是这个地址：192.168.20.11 → <code>c0a8:140b</code>（192.168.20.11）。填表时把 MAC、IP 抄下来，后面 GID[3] 必须对得上。</p>
+  </div>
+</section>
+
+<section class="section" id="rdma">
+  <div class="section-header">14. RDMA 层：设备、MTU、绑定</div>
+  <div class="section-content">
+    <pre><code># 课程 ③-1
+ibv_devinfo | grep -E 'hca_id|max_mtu|active_mtu|link_layer'
+# 期望 link_layer: Ethernet
+# max_mtu / active_mtu: 4096 (5) —— 括号 5 是 verbs 枚举
+# 主机 Ethernet 9000 后，驱动自动把 RDMA active_mtu 推到 4096，不必再设 RDMA MTU
+
+# 课程 ③-2
+rdma link show
+# 示例：link mlx5_0/1 state ACTIVE physical_state LINK_UP netdev ens64np0
+#        设备名  端口   RDMA状态         物理链路              绑定网口</code></pre>
+    <h3>为什么 Ethernet MTU 9000，RDMA active_mtu 却是 4096</h3>
+    <p><strong>两者不是同一层的 MTU，RDMA 也不会去「跟随」网口的 9000。</strong></p>
+    <ul>
+      <li><strong>Ethernet MTU 9000</strong>：Linux 网口上单个以太网帧载荷的上限（jumbo frame）。影响的是走内核协议栈的包，比如 ICMP、TCP（perftest 控制面）。</li>
+      <li><strong>RDMA MTU（path MTU）</strong>：单条 RDMA 报文的<strong>载荷</strong>上限。InfiniBand / RoCE 规范只允许固定几档：256、512、1024、2048、<strong>4096</strong>。没有 9000 这一档，也没有「填多少就用多少」的自由值。</li>
+      <li>ConnectX-4 Lx（以及课程现场的 CX-5 / BF-2）硬件 <code>max_mtu</code> 就是 4096，再大也做不到。所以驱动在网口 UP、链路就绪后，把 <code>active_mtu</code> 推到允许的最大值 4096，不必再单独设置。</li>
+      <li>为什么还要把 Ethernet 设成 9000：让网口帧够装下「RoCE 载荷 4096 + BTH/RETH/UDP/IP/Ethernet 头尾」。若 Ethernet MTU 只有 1500，整帧装不下 4096 载荷，驱动就无法把 active_mtu 推到 4096。</li>
+    </ul>
+    <p>三个 MTU 位置（课程知识卡，本实验砍掉交换机那一列）：</p>
+    <table>
+      <thead><tr><th>位置</th><th>值</th><th>含义</th></tr></thead>
+      <tbody>
+        <tr><td>主机 Ethernet</td><td>9000</td><td>Netplan 持久配置；装下 RoCE 整帧所需的外层空间</td></tr>
+        <tr><td>交换机业务口</td><td>本实验无</td><td>课程 SN2700 用 9216 给转发留余量</td></tr>
+        <tr><td>RDMA 端口</td><td>4096</td><td>单条 RDMA 报文载荷上限；标准档只有 256…4096</td></tr>
+      </tbody>
+    </table>
+    <p>4096 不是 CX-4 Lx 独有：课程现场 CX-4 Lx / CX-5 / BF-2 都回读 max_mtu 4096。更大消息（如 64 KB）由硬件按 path MTU 切成多个包（本实验实测：65536 / 4096 = 16 包）。</p>
+  </div>
+</section>
+
+<section class="section" id="gid">
+  <div class="section-header">15. GID 层：选哪一条 RoCEv2 条目</div>
+  <div class="section-content">
+    <p>GID 是 128 bit 全局地址。RoCEv2/IPv4：前 80 bit 填 0，接着 16 bit <code>ffff</code>，末 32 bit 是数据口 IPv4。</p>
+    <div class="info-box warning"><code>show_gids</code> 本环境没有（见第 8.5 节），用 sysfs 即可。</div>
+    <pre><code>DEV=$(ls /sys/class/infiniband | head -1)   # 实测多为 rocep3s0
+echo "RDMA dev=$DEV"
+for i in 0 1 2 3 4 5; do
+  gid=$(cat /sys/class/infiniband/$DEV/ports/1/gids/$i 2>/dev/null) || continue
+  typ=$(cat /sys/class/infiniband/$DEV/ports/1/gid_attrs/types/$i 2>/dev/null)
+  [ "$gid" = "0000:0000:0000:0000:0000:0000:0000:0000" ] && continue
+  echo "GID[$i]: $gid  ($typ)"
+done
+# 课程典型表（本实验实测一致）：
+# [0] fe80::…          IB/RoCE v1   （链路本地）
+# [1] fe80::…          RoCE v2
+# [2] ::ffff:IPv4      IB/RoCE v1
+# [3] ::ffff:IPv4      RoCE v2      ← 本实验使用，perftest -x 3</code></pre>
+    <p>选择条件（课程 3.6.2）：类型 = RoCE v2，且末字段映射数据口 IPv4。程序里填的是<strong>索引</strong>不是整串 GID。</p>
+    <pre><code># perftest
+ib_write_bw -d $DEV -x 3 ...
+# NCCL
+export NCCL_IB_GID_INDEX=3     # 默认 -1 表示库自己选；改 IP 后要重核索引</code></pre>
+    <p>课程图 3-7：perftest 先在<strong>管理网 TCP</strong> 交换 LID/GID/QPN/PSN/VAddr/RKey（RoCEv2 的 LID=0），再在数据网发 Write。所以管理网断了，带宽测试的控制通道也会挂——这是把 SSH 和 perftest 都放在 192.168.50.0/24 的原因。</p>
+  </div>
+</section>
+
+<section class="section" id="verify">
+  <div class="section-header">16. 连通性检查（先控制面，再数据面）</div>
+  <div class="section-content">
+    <h3>16.1 控制面（必须先过）</h3>
+    <pre><code># 在你的笔记本或 ESXi 跳板，走 192.168.50.0/24
+ssh user@192.168.50.89
+ssh user@192.168.50.68
+# 虚机互访
+ping -c 3 192.168.50.68</code></pre>
+    <h3>16.2 数据面 L2/L3（ping 不能替代 RDMA）</h3>
+    <pre><code># 指定出口，避免误走管理网
+ping -c 2 -W 1 -I ens64np0 192.168.20.12
+ip neigh show dev ens64np0
+# 课程原话：这一步只说明 IP 通路正常，还不使用 RDMA Verbs</code></pre>
+    <h3>16.3 RDMA 设备</h3>
+    <pre><code>ibv_devinfo
+rdma link show
+ibstatus
+# 计数器在打流前后对比
+cat /sys/class/infiniband/rocep3s0/ports/1/counters/port_xmit_data   # 重启前为 mlx5_0</code></pre>
+    <h3>16.4 负例：RoCE 口 down 仍能 SSH</h3>
+    <pre><code># 仍通过 192.168.50.89 的 SSH 会话执行
+sudo ip link set ens64np0 down
+# 另一个窗口：ssh user@192.168.50.89 必须还能进去
+sudo ip link set ens64np0 up</code></pre>
+    <p>若这一步失败，说明默认路由或 SSH 绑到了数据口，先回头改 netplan，不要继续打 RDMA。</p>
+  </div>
+</section>
+
+<section class="section" id="perftest">
+  <div class="section-header">17. perftest：RoCE 带宽与时延（已实测）</div>
+  <div class="section-content">
+    <p>Server 在 VM-B（ubuntu2，数据口 ens64np1，192.168.20.12），Client 在 VM-A（ubuntu1，数据口 ens64np0，192.168.20.11）。SSH 走管理地址，RDMA 对端 IP 填数据面。<code>-x 3</code> 为 RoCEv2 GID 索引。</p>
+    <h3>17.0 perftest 是什么</h3>
+    <p><strong>perftest</strong> 是 Linux RDMA 社区（<a href="https://github.com/linux-rdma/perftest" target="_blank">linux-rdma/perftest</a>）维护的一组 RDMA 微基准测试工具。它直接调用 verbs 接口发起 RDMA 操作，测的是网卡、驱动和链路本身的裸性能，不经过 NCCL、MPI 或应用程序。Ubuntu 26.04 仓库中的版本为 <code>perftest 25.01.0</code>，本实验未使用 DOCA 版本。</p>
+
+    <h4>17.0.1 工具清单与命名规则</h4>
+    <p>命名规则为 <code>ib_&lt;操作&gt;_&lt;bw|lat&gt;</code>：<code>bw</code> 测带宽和消息率，<code>lat</code> 测单次操作时延。<code>ib_</code> 前缀只是沿用 InfiniBand 的命名，<strong>RoCE 同样使用这些工具</strong>。</p>
+    <table>
+      <thead><tr><th>工具</th><th>测什么</th><th>对应的 RDMA 操作</th></tr></thead>
+      <tbody>
+        <tr><td><code>ib_write_bw</code> / <code>ib_write_lat</code></td><td>带宽 / 时延</td><td>RDMA Write（单边，对端 CPU 不参与）</td></tr>
+        <tr><td><code>ib_read_bw</code> / <code>ib_read_lat</code></td><td>带宽 / 时延</td><td>RDMA Read（单边，从对端拉数据）</td></tr>
+        <tr><td><code>ib_send_bw</code> / <code>ib_send_lat</code></td><td>带宽 / 时延</td><td>Send/Recv（双边，需要对端投递接收 WQE）</td></tr>
+        <tr><td><code>ib_atomic_bw</code> / <code>ib_atomic_lat</code></td><td>带宽 / 时延</td><td>Atomic（Compare-and-Swap、Fetch-and-Add）</td></tr>
+        <tr><td><code>raw_ethernet_bw</code> / <code>raw_ethernet_lat</code></td><td>裸以太网收发</td><td>不走 RDMA 语义，只用 raw packet QP，不需要对端 RDMA 能力</td></tr>
+      </tbody>
+    </table>
+    <p>本手册只用 <code>ib_write_bw</code> 和 <code>ib_write_lat</code>：RDMA Write 是 AI 训练中最常见的单边操作形式，也是 NCCL 底层 IB/RoCE 传输使用的主要路径之一。</p>
+
+    <h4>17.0.2 工作流程（client / server 模式）</h4>
+    <ol>
+      <li><strong>TCP 控制连接</strong>：server 先启动监听，client 连到 server 的地址，默认端口 <code>18515</code>（可用 <code>-p</code> 修改）。这条连接只用来交换参数，不承载 RDMA 数据。</li>
+      <li><strong>交换版本与参数</strong>：双方核对 perftest 版本串、MTU、消息大小、迭代次数、QP 数等。版本不一致时测试会报错退出。</li>
+      <li><strong>交换 QP 地址信息</strong>：每端把自己的 LID、QPN、PSN、RKey、VAddr、GID 通过 TCP 发给对方。RoCE 下最关键的是 GID，它决定数据包用哪个 IP 寻址。</li>
+      <li><strong>建立数据面 QP 并开始发送</strong>：双方用对方的地址信息建立 RC QP，RDMA 数据走 RoCEv2（UDP 4791），不再经过 TCP 控制连接。</li>
+      <li><strong>统计并输出</strong>：client 按迭代次数或时长统计结果并打印到终端；测试结束后 server 退出。</li>
+    </ol>
+    <div class="info-box">
+      这正是 20.5 节抓包看到的过程：端口 18515 上先交换版本串（<code>6.24</code>）和参数，再交换两次 108 字节的 QP 地址块（GID 为 <code>::ffff:192.168.20.11/12</code>），最后用 8 字节的数值回传测试结果。
+      数据面的 RDMA 包不在那个 pcap 里，需要在交换机或网卡侧另外抓。
+    </div>
+
+    <h4>17.0.3 常用参数</h4>
+    <table>
+      <thead><tr><th>参数</th><th>含义</th><th>本实验中的取值</th></tr></thead>
+      <tbody>
+        <tr><td><code>-d &lt;设备&gt;</code></td><td>选择 RDMA 设备</td><td>重启后名称变为 <code>rocep3s0</code>，见 19 节</td></tr>
+        <tr><td><code>-x &lt;GID 索引&gt;</code></td><td>选择 GID 表项（RoCE 必需）</td><td><code>-x 3</code>，即 IPv4 映射的 RoCEv2 地址</td></tr>
+        <tr><td><code>-F</code></td><td>跳过 CPU 频率检查</td><td>虚拟机里 CPU 频率不可读，不加会报错</td></tr>
+        <tr><td><code>-s &lt;字节&gt;</code></td><td>单次消息大小</td><td>带宽默认 65536 字节，时延默认 2 字节</td></tr>
+        <tr><td><code>-a</code></td><td>遍历 2 到 2^23 字节的所有消息大小</td><td>扫描带宽曲线时使用，耗时较长</td></tr>
+        <tr><td><code>-n &lt;次数&gt;</code></td><td>迭代次数</td><td>默认 5000（与抓包中的 8 字节值一致）</td></tr>
+        <tr><td><code>-D &lt;秒&gt;</code></td><td>按时长运行，而不是按次数</td><td>17.1 的 5 分钟稳定性测试用 <code>-D 300</code></td></tr>
+        <tr><td><code>-q &lt;数量&gt;</code></td><td>QP 数量</td><td>默认 1，单 QP 即可跑满 25G 链路</td></tr>
+        <tr><td><code>-c &lt;类型&gt;</code></td><td>连接类型：RC / UC / UD / XRC</td><td>默认 RC，本实验只用 RC</td></tr>
+        <tr><td><code>-b</code></td><td>双向同时测试</td><td>未使用</td></tr>
+        <tr><td><code>-R</code></td><td>用 rdma_cm 建立连接，而不是直接 TCP 交换 QP 信息</td><td>未使用，抓包中的 TCP 参数交换即为默认模式</td></tr>
+        <tr><td><code>-p &lt;端口&gt;</code></td><td>TCP 控制连接端口</td><td>默认 18515，抓包过滤用这个端口</td></tr>
+        <tr><td><code>-i &lt;端口号&gt;</code></td><td>使用设备的哪个物理端口</td><td>默认 1，本实验为单口</td></tr>
+        <tr><td><code>-m &lt;MTU&gt;</code></td><td>指定路径 MTU</td><td>本实验为 4096</td></tr>
+        <tr><td><code>--report_gbits</code></td><td>带宽以 Gb/s 输出，而不是 MB/s</td><td>本手册所有带宽结果都用 Gb/s</td></tr>
+      </tbody>
+    </table>
+    <p>地址规则：<strong>client 命令里填的 IP 同时决定 TCP 控制连接走哪个网络</strong>。17 节填的是数据面地址 <code>192.168.20.12</code>，控制连接也走数据网。20 节抓包时填的是管理网地址 <code>192.168.50.68</code>，控制连接才会出现在 ens34 上。</p>
+
+    <h4>17.0.4 输出列的含义</h4>
+    <table>
+      <thead><tr><th>测试</th><th>列名</th><th>含义</th></tr></thead>
+      <tbody>
+        <tr><td rowspan="5">带宽（<code>_bw</code>）</td><td><code>#bytes</code></td><td>单次消息大小</td></tr>
+        <tr><td><code>#iterations</code></td><td>实际完成的迭代次数</td></tr>
+        <tr><td><code>BW peak[Gb/sec]</code></td><td>采样窗口内的峰值带宽；<code>-D</code> 模式下可能显示 0.00</td></tr>
+        <tr><td><code>BW average[Gb/sec]</code></td><td>整个测试的平均带宽，判断结论看这一列</td></tr>
+        <tr><td><code>MsgRate[Mpps]</code></td><td>每秒消息数（百万次），小消息时比带宽更有参考价值</td></tr>
+        <tr><td rowspan="3">时延（<code>_lat</code>）</td><td><code>t_min / t_max / t_typical / t_avg / t_stdev</code></td><td>单次操作时延的最小、最大、典型、平均、标准差（单位 µs）</td></tr>
+        <tr><td><code>99% percentile</code> / <code>99.9% percentile</code></td><td>尾时延，比平均值更能反映抖动</td></tr>
+        <tr><td>—</td><td>时延测试不输出带宽列</td></tr>
+      </tbody>
+    </table>
+
+    <h4>17.0.5 解读时的注意事项</h4>
+    <ul>
+      <li><strong>先起 server，再起 client</strong>。server 用同样的参数启动，参数不一致会报错。</li>
+      <li><strong>小消息看时延和消息率，大消息看带宽</strong>。消息很小时带宽由消息率决定，远低于链路速率是正常的。</li>
+      <li><strong>结果受限于整条路径的最慢一环</strong>：PCIe 带宽与宽度、MTU、CPU 频率、虚拟化开销、线缆质量都会影响结果。本实验的 24.5 Gb/s 约为 25G 链路的 98%，可以认为已跑满。</li>
+      <li><strong>perftest 不代表 NCCL 性能</strong>。NCCL 的集合通信还有算法、多 QP、多通道、GPU 显存拷贝等因素，需要单独测（见 18 节）。</li>
+      <li><strong>版本号要分清</strong>：包版本是 <code>25.01.0</code>；握手时交换的版本串是 <code>6.24</code>，它是 perftest 内部协议版本，两者不是同一个编号（抓包观察，未查源码确认）。</li>
+    </ul>
+
+    <h3>17.1 带宽</h3>
+    <pre><code># 设备名以 ls /sys/class/infiniband 为准。重启后是 rocep3s0（重启前是 mlx5_0）
+# VM-B（server）先启动
+ib_write_bw -d rocep3s0 -x 3 -F --report_gbits
+
+# VM-A（client）
+ib_write_bw -d rocep3s0 -x 3 -F --report_gbits 192.168.20.12
+
+# 持续 5 分钟的稳定性测试（-D 单位秒）
+ib_write_bw -d rocep3s0 -x 3 -F --report_gbits -D 300 192.168.20.12</code></pre>
+    <p>-D 模式下 <code>BW peak</code> 显示 0.00 属于正常现象，看 <code>BW average</code>。服务端在测试结束后会退出，下次测试前需要重新启动。</p>
+    <h3>17.2 时延</h3>
+    <pre><code># VM-B（server）
+ib_write_lat -d rocep3s0 -x 3 -F
+# VM-A（client）
+ib_write_lat -d rocep3s0 -x 3 -F 192.168.20.12</code></pre>
+    <h3>17.3 实测结果（Ubuntu 26.04，ConnectX-4 Lx，点对点 DAC）</h3>
+    <table>
+      <thead><tr><th>项目</th><th>结果</th><th>判断</th></tr></thead>
+      <tbody>
+        <tr><td>RC RDMA Write 带宽（64 KB，1 QP）</td><td>24.49 Gb/s</td><td>25G 线速的约 98%，正常</td></tr>
+        <tr><td>5 分钟持续写入</td><td>平均 24.49 Gb/s，无掉速</td><td>稳定</td></tr>
+        <tr><td>RDMA Write 时延（2 B）</td><td>typical 1.15 µs，avg 1.17 µs，99% 1.34 µs，max 8.17 µs（1000 次中 1 次）</td><td>点对点 RoCE 正常</td></tr>
+        <tr><td>GID（索引 3）</td><td>::ffff:192.168.20.11 ↔ ::ffff:192.168.20.12</td><td>RoCEv2 正确，流量走数据口</td></tr>
+        <tr><td>link_layer / state / active_mtu</td><td>Ethernet / PORT_ACTIVE / 4096</td><td>正常</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box"><code>Transport type: IB</code> 和 <code>ibv_devinfo</code> 的 <code>transport: InfiniBand (0)</code> 对 RoCE 设备是固定显示。判断口类型只看 <code>link_layer: Ethernet</code>。</div>
+    <h3>17.4 期望数量级（点对点、无交换机）</h3>
+    <table>
+      <thead><tr><th>链路</th><th>ib_write_bw 粗量级</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>10GbE</td><td>~9 Gb/s</td><td>接近线速即成功</td></tr>
+        <tr><td>25GbE</td><td>~24 Gb/s（实测 24.49）</td><td>接近线速即正常</td></tr>
+        <tr><td>40/50/100G</td><td>明显低于线速也正常</td><td>双口卡 PCIe 3.0 x8 先成为瓶颈</td></tr>
+      </tbody>
+    </table>
+    <h3>17.5 TCP 对照（可选）</h3>
+    <pre><code># VM-B
+iperf3 -s
+# VM-A
+iperf3 -c 192.168.20.12</code></pre>
+    <p>测完按 Ctrl+C 退出服务端。</p>
+  </div>
+</section>
+
+<section class="section" id="nccl">
+  <div class="section-header">18. 可选：NCCL / UCX 只把数据面交给 mlx5</div>
+  <div class="section-content">
+    <p>若虚机里还有 GPU 且要试 NCCL，控制 socket 必须钉在 VMXNET3。GID 索引与 perftest 相同。</p>
+    <pre><code># 两台都导出；用管理网启动 mpirun/torchrun
+export NCCL_SOCKET_IFNAME=ens34
+export NCCL_IB_HCA=rocep3s0          # 重启前为 mlx5_0；以 ls /sys/class/infiniband 为准
+export NCCL_IB_GID_INDEX=3
+export NCCL_IB_DISABLE=0
+export NCCL_NET_GDR_LEVEL=0          # 无 GPUDirect 时可关
+export NCCL_DEBUG=INFO
+export NCCL_DEBUG_SUBSYS=INIT,NET,ENV
+export UCX_NET_DEVICES=rocep3s0:1
+export UCX_TLS=rc,ud,sm,self
+
+# 启动示例（在 192.168.50.0/24 上）
+mpirun --host 192.168.50.89,192.168.50.68 -np 2 \
+  --mca oob_tcp_if_include ens34 \
+  --mca btl_tcp_if_include ens34 \
+  ./your_nccl_test</code></pre>
+    <p>日志里应出现 <code>NET/IB</code> 或 <code>mlx5_0</code>，而 bootstrap 地址是 192.168.50.x。若看到 NCCL 用 192.168.20.x 做 socket，说明 <code>NCCL_SOCKET_IFNAME</code> 没生效。</p>
+  </div>
+</section>
+
+<section class="section" id="reboot">
+  <div class="section-header">19. 重启隔离测试 T-PF4（实测过程）</div>
+  <div class="section-content">
+    <p>目的：验证一台虚机 Guest 内重启时，直通的 PF 能否恢复，另一台的 RoCE 数据口是否受影响。宿主机不重启，只重启虚机内的系统。</p>
+    <h3>19.1 测试前准备</h3>
+    <ol>
+      <li>先通过第 16.4 节负例测试（RoCE 口 down 后 SSH 仍可登录）。</li>
+      <li>Mac 上打开远程 syslog 接收，ESXi 上打标记：<code>esxcli system syslog mark --message='T-PF4 start'</code>。</li>
+      <li>记录两台的基线：<code>rdma link show</code>、<code>ls /sys/class/infiniband</code>、数据口 ping。</li>
+    </ol>
+    <h3>19.2 第一轮：ubuntu1 Guest 重启，观察 ubuntu2</h3>
+    <ol>
+      <li>ubuntu2 上持续 ping：<code>ping -I &lt;数据口&gt; 192.168.20.11</code>（数据口名以 <code>rdma link show</code> 为准）。</li>
+      <li>ubuntu1 上执行 <code>sudo reboot</code>，等待重新开机。</li>
+      <li>ubuntu1 开机后：<code>ping -c 2 192.168.20.12</code> 应该通。</li>
+      <li>ubuntu1 上执行 <code>ib_write_bw -d mlx5_0 ...</code>，报错 <code>IB device mlx5_0 not found</code>。</li>
+      <li>检查设备：<code>ls /sys/class/infiniband</code> 显示 <code>rocep3s0</code>；<code>lsmod | grep mlx5</code> 中 <code>mlx5_core</code> 与 <code>mlx5_ib</code> 都已加载。</li>
+    </ol>
+    <div class="info-box"><strong>解读：</strong>这不是故障。开机时 rdma-core 的规则 <code>/usr/lib/udev/rules.d/60-rdma-persistent-naming.rules</code>（NAME_FALLBACK 模式）把设备按 PCI 位置改名为 <code>rocep3s0</code>；重启前名字是 <code>mlx5_0</code>。直通的 PF 在 Guest 重启后恢复正常，只是名字变了。</div>
+    <h3>19.3 第二轮：ubuntu2 Guest 重启，观察 ubuntu1</h3>
+    <ol>
+      <li>ubuntu1 上持续 ping：<code>ping -I &lt;数据口&gt; 192.168.20.12</code>。</li>
+      <li>ubuntu2 上执行 <code>sudo reboot</code>，等待重新开机。</li>
+      <li>ubuntu2 开机后：<code>ls /sys/class/infiniband</code> 显示 <code>rocep3s0</code>（由 <code>mlx5_0</code> 改名）。</li>
+      <li>两台都用新名字复测带宽（见 19.4）。</li>
+    </ol>
+    <h3>19.4 重启后带宽复测命令</h3>
+    <pre><code># ubuntu2（服务端）先启动
+ib_write_bw -d rocep3s0 -x 3 -F --report_gbits
+
+# ubuntu1（客户端）
+ib_write_bw -d rocep3s0 -x 3 -F --report_gbits 192.168.20.12</code></pre>
+    <p>期望带宽接近 24 Gb/s。如果找不到设备，先在对应机器上执行 <code>ls /sys/class/infiniband</code> 核对名字。</p>
+    <h3>19.5 结果与判定</h3>
+    <table>
+      <thead><tr><th>项目</th><th>结果</th></tr></thead>
+      <tbody>
+        <tr><td>负例：RoCE 口 down 后 SSH 仍可登录（16.4）</td><td>通过</td></tr>
+        <tr><td>第一轮：ubuntu1 Guest 重启后 ping 恢复</td><td>通过</td></tr>
+        <tr><td>第一轮：ubuntu1 重启后 PF 是否恢复</td><td>恢复；设备名 <code>mlx5_0</code> → <code>rocep3s0</code></td></tr>
+        <tr><td>第二轮：ubuntu2 Guest 重启后 PF 是否恢复</td><td>恢复；设备名 <code>mlx5_0</code> → <code>rocep3s0</code></td></tr>
+        <tr><td>第二轮：ubuntu2 重启后带宽（19.4）</td><td>24.50 Gb/s（与重启前一致）</td></tr>
+        <tr><td>两轮期间 ESXi syslog 有无 nmlx5 / PCIe / NMI / panic</td><td>通过：仅见宿主机启动时的 PCI 扫描、nmlx5 驱动加载、NMI handler 注册、non-ACS bypass 提示，无 panic / lockup</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box success"><strong>判定：</strong>两轮 Guest 重启后直通 PF 都能恢复，属于"通过（设备名变化）"。第二轮带宽已通过（24.50 Gb/s），ESXi syslog 复核无异常。T-PF4 正式关闭。</div>
+    <h3>19.6 操作注意</h3>
+    <ul>
+      <li>设备名在开机时由 udev 分配。Guest 重启会改名，脚本里用 <code>rdma link show</code> 查到的名字，或者统一写成 <code>rocep3s0</code>。</li>
+      <li>如果某台的 RDMA 设备在 Guest 重启后没有回来，先在 ESXi 上彻底关机再开机（Power Off），不要直接执行 <code>mlxfwreset</code>。</li>
+      <li>手册第 11 节的 udev 示例可以删除：26.04 的 rdma-core 已经默认做持久命名。</li>
+    </ul>
+  </div>
+</section>
+
+<section class="section" id="pcap">
+  <div class="section-header">20. 抓包分析：控制面与数据面（均已抓到并分析）</div>
+  <div class="section-content">
+    <p>文件：同目录 <code>ubuntu1-ctrl-mgmt.pcap</code>（也在 Desktop）。过滤条件 <code>tcp port 18515</code>，网卡 <code>ens34</code>。命令：</p>
+    <pre><code># ubuntu1 抓包
+sudo tcpdump -Z lintao -i ens34 -w ~/ubuntu1-ctrl-mgmt.pcap 'tcp port 18515'
+# ubuntu2 服务端
+ib_write_bw -d rocep3s0 -x 3 -F --report_gbits
+# ubuntu1 客户端 —— 目标填管理 IP，强制参数交换走控制面
+ib_write_bw -d rocep3s0 -x 3 -F --report_gbits 192.168.50.68</code></pre>
+
+    <h3>20.1 抓包摘要</h3>
+    <table>
+      <thead><tr><th>项</th><th>值</th></tr></thead>
+      <tbody>
+        <tr><td>时间</td><td>2026-11-23 16:25:53.909 ～ 16:25:55.395（约 1.486 秒）</td></tr>
+        <tr><td>包数</td><td>38（全部是 TCP，无 UDP 4791）</td></tr>
+        <tr><td>Client（ubuntu1）</td><td>192.168.50.89:40024，MAC 00:0c:29:03:7d:07（ens34）</td></tr>
+        <tr><td>Server（ubuntu2）</td><td>192.168.50.68:18515，MAC 00:0c:29:fa:b9:4e（ens34）</td></tr>
+        <tr><td>端口</td><td>perftest 默认控制端口 <strong>18515</strong></td></tr>
+        <tr><td>RDMA 数据面</td><td>本 pcap <strong>看不到</strong>。约 +1.017s ～ +1.484s 的 467 ms 静默期，就是硬件 RoCE Write 在跑</td></tr>
+      </tbody>
+    </table>
+
+    <h3>20.2 时间线（相对第一帧）</h3>
+    <table>
+      <thead><tr><th>阶段</th><th>相对时间</th><th>包号</th><th>内容</th></tr></thead>
+      <tbody>
+        <tr><td>① TCP 三次握手</td><td>0.000 ～ 0.252 ms</td><td>#1–#3</td><td>SYN → SYN+ACK → ACK。Client 主动连 Server:18515</td></tr>
+        <tr><td>② 空闲约 1 秒</td><td>0.252 ～ 1000.5 ms</td><td>—</td><td>连接已建立，两端准备交换测试参数</td></tr>
+        <tr><td>③ 版本与能力协商</td><td>+1000.5 ～ +1002.1 ms</td><td>#4–#13</td><td>版本字符串、MTU、测试参数（见 20.3）</td></tr>
+        <tr><td>④ QP 地址交换</td><td>+1014.6 ～ +1017.4 ms</td><td>#14–#19</td><td>三轮 108 字节 ASCII 地址块互送（LID/QPN/PSN/RKey/VAddr/GID）</td></tr>
+        <tr><td>⑤ RDMA 数据传输</td><td>+1017 ～ +1484 ms</td><td><strong>本 pcap 无包</strong></td><td>约 467 ms 静默。RDMA Write 走 ens64np0↔ens64np1，硬件直通，tcpdump 抓不到</td></tr>
+        <tr><td>⑥ 结果回传</td><td>+1484.2 ～ +1485.8 ms</td><td>#21–#35</td><td>再交换一次地址块 + 多组 8 字节统计</td></tr>
+        <tr><td>⑦ 连接关闭</td><td>+1485.8 ～ +1485.9 ms</td><td>#36–#38</td><td>Server FIN → Client FIN → Server ACK</td></tr>
+      </tbody>
+    </table>
+    <div class="topo">时间轴（相对 ms）
+0          1000        1017              1484        1486
+|──握手──|····空闲····|─协商─|─QP交换─|····RDMA写····|─结果─|─FIN─|
+ ens34 TCP 18515 可见                          ↑ 只有计数器能证明
+                                               ens64np0/1 硬件 RoCE</div>
+
+    <h3>20.3 载荷解码（与课程图 3-7 对照）</h3>
+    <p>perftest 控制通道用明文 ASCII / 小端二进制互送参数，不是 InfiniBand MAD。关键字段如下。</p>
+    <table>
+      <thead><tr><th>包</th><th>方向</th><th>长度</th><th>解码</th></tr></thead>
+      <tbody>
+        <tr><td>#4 / #6</td><td>双向</td><td>16 B</td><td>版本字符串 <code>6.24</code>（ASCII，后补 0）。两端确认同一 perftest 协议版本</td></tr>
+        <tr><td>#8 / #9</td><td>双向</td><td>4 B</td><td><code>00 00 10 00</code> = <strong>4096</strong>。与 <code>active_mtu: 4096</code>、<code>ib_write_bw</code> 输出的 Mtu 4096[B] 一致</td></tr>
+        <tr><td>#10 / #11</td><td>双向</td><td>4 B</td><td><code>00 00 00 40</code> = 64。与默认消息大小档相关的协商字段</td></tr>
+        <tr><td>#12 / #13</td><td>双向</td><td>2 B</td><td><code>35 00</code>（ASCII <code>5</code>）。测试类型 / 端口侧标记</td></tr>
+        <tr><td>#14–#19、#21–#22、#34–#35</td><td>双向</td><td>108 B</td><td>QP 地址块（见下表）。格式与 <code>ib_write_bw</code> 屏幕上的 <code>local address</code> / <code>GID</code> 行同源</td></tr>
+        <tr><td>#24–#33</td><td>双向</td><td>8 B × 5 对</td><td>测试结束后的统计/确认字段（带宽结果已在两端本地计算，这里做收尾同步）</td></tr>
+      </tbody>
+    </table>
+
+    <h4>108 字节地址块（ASCII，冒号分隔）</h4>
+    <p>Client（ubuntu1）发出的典型内容：</p>
+    <pre><code>0000:0001:00008f:a25b65:00180e00:00007efec47ad000:
+00:00:00:00:00:00:00:00:00:00:ff:ff:c0:a8:14:0b:00000000:</code></pre>
+    <table>
+      <thead><tr><th>字段</th><th>Client（.89 / 20.11）</th><th>Server（.68 / 20.12）</th><th>含义</th></tr></thead>
+      <tbody>
+        <tr><td>LID</td><td><code>0000</code></td><td><code>0000</code></td><td>RoCEv2 无 LID，固定 0（课程图 3-7）</td></tr>
+        <tr><td>out_reads</td><td><code>0001</code></td><td><code>0001</code></td><td>未完成读请求上限</td></tr>
+        <tr><td>QPN</td><td><code>00008f</code> → 0x8f</td><td><code>00018e</code> → 0x18e</td><td>Queue Pair Number</td></tr>
+        <tr><td>PSN</td><td><code>a25b65</code></td><td><code>cd3fe7</code></td><td>Packet Sequence Number 初值</td></tr>
+        <tr><td>RKey</td><td><code>00180e00</code></td><td><code>001bee00</code></td><td>远程内存密钥</td></tr>
+        <tr><td>VAddr</td><td><code>00007efec47ad000</code></td><td><code>000070b96c111000</code></td><td>远程缓冲区虚拟地址</td></tr>
+        <tr><td>GID</td><td><code>…:ff:ff:c0:a8:14:0b</code></td><td><code>…:ff:ff:c0:a8:14:0c</code></td><td><code>::ffff:192.168.20.11</code> / <code>.12</code>（RoCEv2 IPv4 映射，索引 3）</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box">注意：控制通道上的 IP 是 <strong>192.168.50.x</strong>（管理网），地址块里的 GID 却是 <strong>192.168.20.x</strong>（数据网）。这正是课程「管理网交换参数、数据网发 Write」的证据。</div>
+
+    <h3>20.4 与课程图 3-7 的对应</h3>
+    <table>
+      <thead><tr><th>课程说法</th><th>本 pcap 证据</th></tr></thead>
+      <tbody>
+        <tr><td>perftest 先在管理网 TCP 交换 LID/GID/QPN/PSN/VAddr/RKey</td><td>#14–#19 的 108 B 地址块，全部在 ens34 / 192.168.50.0/24</td></tr>
+        <tr><td>RoCEv2 的 LID = 0</td><td>地址块第一字段 <code>0000</code></td></tr>
+        <tr><td>再用数据网发 RDMA Write</td><td>+1017～+1484 ms 静默；本 pcap 无 UDP 4791。需用 <code>port_xmit_packets</code> 证明</td></tr>
+        <tr><td>管理网断了则带宽测试控制通道挂</td><td>整次会话依赖 18515；若填数据面 IP 作 client 目标，参数交换会改走 192.168.20.x</td></tr>
+      </tbody>
+    </table>
+
+    <h3>20.5 Wireshark 怎么看（注意：不会自动解码 perftest 协议）</h3>
+    <pre><code># Mac
+open -a Wireshark /Users/lintlin/Desktop/ubuntu1-ctrl-mgmt.pcap</code></pre>
+    <div class="info-box warning">Wireshark 没有 perftest 参数交换的解析器，也不会解码 RoCE 数据面（那部分不在这个文件里）。包详情里只会显示 <code>TCP</code> 和 <code>Data</code>，这是正常的。</div>
+    <ol>
+      <li>显示过滤器：<code>tcp.port == 18515</code></li>
+      <li>过滤有数据的包：<code>tcp.len &gt; 0</code>；只看地址块：<code>tcp.len == 108</code></li>
+      <li>右键任一有数据的包 → <strong>Follow → TCP Stream</strong>，能看到 ASCII 文本，如 <code>6.24</code>、<code>0000:0001:00008f:a25b65:…</code></li>
+      <li>查看字节：<strong>View → Show Packet Bytes</strong>，或展开包详情里的 <code>Data</code></li>
+      <li>统计：<strong>Statistics → Conversations → TCP</strong>，应只有一条 192.168.50.89:40024 ↔ 192.168.50.68:18515</li>
+    </ol>
+    <h4>20.5.1 Lua 解析器：让 Wireshark 直接解码 perftest 控制通道</h4>
+    <p>解析器文件：<code>roce-esxi-lab/perftest-ctrl.lua</code>。注册在 TCP 18515，已用本 pcap 在 Wireshark/tshark 4.6.5 上验证。</p>
+    <pre><code># Mac 安装（个人 Lua 插件目录，Wireshark 4.6）
+mkdir -p ~/.local/lib/wireshark/plugins
+cp "/Users/lintlin/Documents/AI Learning/roce-esxi-lab/perftest-ctrl.lua" ~/.local/lib/wireshark/plugins/
+
+# 已打开 Wireshark 时：Analyze → Reload Lua Plugins（Cmd+Shift+L）
+# 或重启 Wireshark；显示过滤器直接输入：perftest
+
+# 命令行验证
+/Applications/Wireshark.app/Contents/MacOS/tshark -r /Users/lintlin/Desktop/ubuntu1-ctrl-mgmt.pcap -Y perftest</code></pre>
+    <p>Packet List 的 Protocol 列显示 <code>PERFTEST</code>，Info 列直接给出含义。本 pcap 的解码结果：</p>
+    <table>
+      <thead><tr><th>包</th><th>长度</th><th>解码结果</th><th>可信度</th></tr></thead>
+      <tbody>
+        <tr><td>#4 / #6</td><td>16 B</td><td>版本字符串 <code>6.24</code>（双方一致）</td><td>已确认（ASCII）</td></tr>
+        <tr><td>#8–#11</td><td>4 B ×2 往返</td><td>32 位整数 <code>4096</code>、<code>64</code>（4096 很可能是 MTU）</td><td>数值已确认，含义为推测</td></tr>
+        <tr><td>#12 / #13</td><td>2 B</td><td>字符串 <code>"5"</code></td><td>数值已确认，含义未验证</td></tr>
+        <tr><td>#14–#19、#21/#22、#34/#35</td><td>108 B</td><td>QP 地址块：LID、out_reads、QPN、PSN、RKey、VAddr、GID、末尾 32 位字段</td><td>已确认（格式长度可对上：50 + 48 + 9 + 1 个 NUL = 108）</td></tr>
+        <tr><td>#24、#26、#28、#30、#32（客户端→服务端）</td><td>8 B</td><td>65536、5000、24.4954、24.4953、0.0467</td><td>数值已确认；与本次测试的消息大小 64 KB、迭代 5000、带宽 ≈24.5 Gb/s、消息率 ≈0.0467 Mpps 对应，含义为观察推断</td></tr>
+        <tr><td>#25、#27、#29、#31、#33（服务端→客户端）</td><td>8 B</td><td>只显示原始整数/double，不标含义</td><td>含义未确认</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box">
+      <strong>地址块里最关键的一行：</strong>
+      <code>GID: ::ffff:192.168.20.11 (RoCEv2 IPv4-mapped)</code>，QPN 0x8f（客户端）/ 0x18e（服务端）。
+      这直接证明：控制信息走管理网，但 RDMA 数据面的 QP 绑定在 192.168.20.x 的 GID 上。
+      同一个 QP 地址块被重复交换多次（#14–#19、#21/#22、#34/#35），内容不变，用途本手册未验证。
+    </div>
+    <div class="info-box warning">
+      解析器按“单个 TCP 段的长度”判断消息类型（16/108/4/2/8 字节）。perftest 的小消息通常各占一个段，所以本 pcap 没问题；
+      若其他版本或其他测试（如 <code>ib_send_bw</code>、多 QP、<code>-R</code> 的 rdma_cm 模式）出现不同长度，会显示为 <code>Unrecognised length</code>，需要扩展脚本。
+      RDMA 数据面（UDP 4791）不在这个文件里，Wireshark 自带 InfiniBand/RoCE 解析器（BTH），但要有数据面抓包才能用。
+    </div>
+
+    <h3>20.6 控制面结论</h3>
+    <ol>
+      <li>控制面抓包<strong>成功</strong>：参数交换完整走在管理网 ens34 / 192.168.50.0/24 / TCP 18515。</li>
+      <li>地址块里的 GID 指向 192.168.20.11/12，证明随后 RDMA 使用数据面地址。</li>
+      <li>本文件<strong>不能</strong>证明数据面内容；数据面抓包见 20.7。</li>
+      <li>约 467 ms 的 TCP 静默窗口：此前我说它“与一次短 <code>ib_write_bw</code>（5000 × 64 KB）的量级相符”，<strong>该说法已撤回</strong>。20.8 的抓包只发 10 × 64 KB 也有约 219 ms 静默，不能只用传输时间解释，原因待查。</li>
+    </ol>
+
+    <h3>20.7 数据面抓包（RDMA sniffer）</h3>
+    <p>数据面（UDP 4791 的 RoCEv2 包）由网卡硬件直接收发，绕过内核网络栈，所以 <code>tcpdump -i ens64np1</code> 抓不到（只能抓到 ICMP、ARP 等走内核的包）。理论上要抓数据面，应从 RDMA 设备 <code>rocep3s0</code> 入手：需要 ConnectX-4 及以上网卡、上游内核，以及带 RDMA sniffer 支持的 libpcap。<strong>但本实验的实测没有通过，见 20.7.0。</strong></p>
+    <div class="info-box">
+      <strong>当前状态（2026-11-23，ubuntu2）：根因已确认，可用绕过方式抓包。</strong>
+      系统 libpcap 带 RDMA sniffer，设备也正常；是 Ubuntu 自带的 <strong>AppArmor 配置文件限制了 <code>/usr/bin/tcpdump</code></strong>，
+      禁止它读 <code>/etc/libibverbs.d/</code>，导致 <code>ibv_get_device_list()</code> 失败，从而认不出 <code>rocep3s0</code>。
+      把 tcpdump 复制到 <code>/tmp</code>（AppArmor 按路径匹配）后即可列出 <code>rocep3s0 (RDMA sniffer)</code>。详见 20.7.0。
+    </div>
+
+    <h4>20.7.0 实测记录与设备关系</h4>
+    <h5>（1）ens64np1 与 rocep3s0 的关系</h5>
+    <p>同一块网卡的同一个物理口，对应同一个 PCI 功能（PF），由 <code>mlx5_core</code> 驱动同时暴露两种接口：</p>
+    <table>
+      <thead><tr><th>名字</th><th>类型</th><th>谁在用</th><th>数据包路径</th></tr></thead>
+      <tbody>
+        <tr><td><code>ens64np1</code></td><td>以太网接口（netdev）</td><td><code>ip addr</code>、<code>ping</code>、<code>tcpdump -i</code>、内核 TCP/IP</td><td>经过内核</td></tr>
+        <tr><td><code>rocep3s0</code>（端口 1）</td><td>RDMA 设备（ibverbs）</td><td><code>ib_write_bw</code> 等用户态程序</td><td>绕过内核，网卡硬件直接收发</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><code>rdma link show</code> 已经给出对应关系：<code>link rocep3s0/1 ... netdev ens64np1</code>。</li>
+      <li>RDMA 的地址来自 netdev 上的 IP：<code>ens64np1</code> 上的 <code>192.168.20.12</code> 就是 <code>rocep3s0</code> 的 RoCEv2 GID 之一，<code>-x 3</code> 选的正是它。改 <code>ens64np1</code> 的 IP，GID 表也会跟着变。</li>
+      <li>设备名来源不同：<code>ens64np1</code> 由系统按网口位置命名；<code>rocep3s0</code> 由 rdma-core 的持久化规则按 PCI 地址命名（<code>rocep&lt;总线&gt;s&lt;槽位&gt;</code>）。重启后 <code>mlx5_0</code> 变成 <code>rocep3s0</code> 就是这条规则生效的结果。</li>
+      <li><code>ens34</code> 是 VM 的管理网卡，是 ESXi 给的另一块虚拟网卡，<strong>没有 RDMA 设备</strong>。所以控制面 TCP 18515 能在 ens34 上抓到，数据面不能。</li>
+      <li>验证 PCI 对应关系（应指向同一地址）：<code>ethtool -i ens64np1 | grep bus-info</code> 与 <code>ls -l /sys/class/infiniband/rocep3s0/device</code>。</li>
+    </ul>
+
+    <h5>（2）为什么系统 tcpdump 抓不到 rocep3s0（AppArmor）</h5>
+    <p>按时间顺序记录的测试：</p>
+    <table>
+      <thead><tr><th>测试</th><th>命令</th><th>结果</th><th>结论</th></tr></thead>
+      <tbody>
+        <tr><td>系统 libpcap 是否含 RDMA 模块</td><td><code>strings libpcap.so.0.8 | grep -i rdma</code></td><td>有 <code>RDMA sniffer</code> 字符串</td><td>模块已编译进去</td></tr>
+        <tr><td>系统 tcpdump 是否列出 RDMA 设备</td><td><code>sudo tcpdump -D | grep -i rdma</code></td><td>无输出</td><td>系统路径下认不出设备</td></tr>
+        <tr><td>直接按设备名打开</td><td><code>sudo tcpdump -i rocep3s0</code> / <code>rocep3s0:0</code> / <code>rocep3s0:1</code></td><td>均为 No such device</td><td>不是端口后缀问题</td></tr>
+        <tr><td>网口 sniffer 私有标志</td><td><code>ethtool --show-priv-flags ens64np1</code></td><td>没有 sniffer 标志</td><td>上游驱动已移除，排除</td></tr>
+        <tr><td>设备状态</td><td><code>rdma link show</code></td><td><code>rocep3s0/1</code> ACTIVE、LINK_UP</td><td>RDMA 设备本身正常</td></tr>
+        <tr><td>AppArmor 是否在管 tcpdump</td><td><code>sudo aa-status | grep tcpdump</code></td><td>列出 <code>tcpdump</code> 配置文件</td><td>有限制</td></tr>
+        <tr><td>内核审计日志</td><td><code>dmesg | grep apparmor.*tcpdump</code></td><td><code>DENIED</code> 打开 <code>/etc/libibverbs.d/</code>；另有 <code>sys_module</code> 被拒</td><td>读 ibverbs 配置被拦</td></tr>
+        <tr><td>绕过路径匹配</td><td><code>cp /usr/bin/tcpdump /tmp/tcpdump-noaa</code> 后 <code>sudo /tmp/tcpdump-noaa -D | grep rdma</code></td><td><code>10.rocep3s0 (RDMA sniffer)</code></td><td><strong>根因确认：AppArmor</strong></td></tr>
+      </tbody>
+    </table>
+    <p>机制说明：libpcap 的 RDMA sniffer 模块通过 <code>ibv_get_device_list()</code> 枚举设备；AppArmor 禁止 <code>/usr/bin/tcpdump</code> 读 <code>/etc/libibverbs.d/</code>，导致枚举失败。模块会静默返回"不是我的设备"，最终只显示通用的 <code>No such device exists</code>。AppArmor 按<strong>可执行文件路径</strong>匹配，复制到 <code>/tmp</code> 后不受原配置文件约束。</p>
+    <p><strong>本实验抓数据面的做法</strong>：用 <code>/tmp/tcpdump-noaa</code>，见 20.7.2。可选的长期方案见 20.7.5（放宽 AppArmor，或改配置文件允许读 <code>/etc/libibverbs.d/</code>）。不必再编译上游 libpcap。</p>
+
+    <h4>20.7.1 前置检查（在 ubuntu2 上做）</h4>
+    <pre><code># 系统自带的 tcpdump 会被 AppArmor 拦（实测无 RDMA 行）
+sudo tcpdump -D | grep -i rdma
+
+# 绕过：复制一份，AppArmor 按路径匹配
+cp "$(command -v tcpdump)" /tmp/tcpdump-noaa
+sudo /tmp/tcpdump-noaa -D | grep -i rdma
+# 期望：10.rocep3s0 (RDMA sniffer)</code></pre>
+    <p>确认有 <code>rocep3s0 (RDMA sniffer)</code> 后再继续。每次重启后若 <code>/tmp/tcpdump-noaa</code> 没了，重新 <code>cp</code> 一次即可。</p>
+
+    <h4>20.7.2 抓包步骤：一个文件同时包含控制面和数据面</h4>
+    <p>client 命令里填<strong>数据面 IP</strong>（192.168.20.12），这样 TCP 18515 控制连接也走数据网，会和 UDP 4791 数据包出现在同一个 pcap 里（已实测确认：该 sniffer 也抓到了走内核的 TCP 流量，见 20.8）。</p>
+    <pre><code># ubuntu2：确认绕过副本存在
+cp "$(command -v tcpdump)" /tmp/tcpdump-noaa
+
+# ubuntu2 终端 1：先开始抓包（必须用 /tmp/tcpdump-noaa，不要用系统 tcpdump）
+sudo /tmp/tcpdump-noaa -i rocep3s0 -s 0 -c 600 -Z lintao -w /tmp/roce-data-ubuntu2.pcap
+
+# ubuntu2 终端 2：启动 server（小消息、少次数，避免 pcap 过大）
+ib_write_bw -d rocep3s0 -x 3 -F --report_gbits -s 65536 -n 10
+
+# ubuntu1：启动 client
+ib_write_bw -d rocep3s0 -x 3 -F --report_gbits -s 65536 -n 10 192.168.20.12
+
+# ubuntu2 终端 1：测试结束后按 Ctrl-C（若还没到 -c 600），确认抓到的包数
+ls -l /tmp/roce-data-ubuntu2.pcap
+
+# Mac：拷贝并打开
+scp lintao@192.168.50.68:/tmp/roce-data-ubuntu2.pcap ~/Desktop/
+open -a Wireshark ~/Desktop/roce-data-ubuntu2.pcap</code></pre>
+    <ul>
+      <li>tcpdump 的 <code>-s 0</code> 是“完整抓取每个包”，perftest 的 <code>-s 65536</code> 是“消息大小”，两个 <code>-s</code> 含义不同。</li>
+      <li><strong>一定要限制测试量</strong>：默认 5000 次 × 64 KB 约产生 8 万个数据包、约 330 MB，且 sniffer 在突发流量下可能丢包。本命令 10 次 × 64 KB，MTU 4096 下每次约 16 个包，总计只有一两百个包，便于逐包阅读。</li>
+      <li><code>-n 10 -s 65536</code> 实测可以正常运行，没有报错（见 20.8）。</li>
+      <li>在 ubuntu2（server）抓包，实测<strong>同时抓到了进来的 WRITE 包和出去的 ACK</strong>，两个方向都有。</li>
+      <li><strong>注意丢包：</strong>该 sniffer 只有 128 个接收缓冲，本次 160 个数据包里丢了 27 个，时间戳也是读包时打的，不能用来算速率，见 20.8.2。</li>
+    </ul>
+
+    <h4>20.7.3 在 Wireshark 里怎么看</h4>
+    <p>UDP 4791 会被 Wireshark 自动识别为 <code>infiniband</code>（RoCEv2），无需插件。</p>
+    <table>
+      <thead><tr><th>目的</th><th>显示过滤器</th></tr></thead>
+      <tbody>
+        <tr><td>只看 RoCE 数据面</td><td><code>udp.port == 4791</code> 或 <code>infiniband</code></td></tr>
+        <tr><td>只看控制面（配合 20.5.1 的 Lua 解析器）</td><td><code>perftest</code></td></tr>
+        <tr><td>某个 QP 的包</td><td><code>infiniband.bth.destqp == 0x18e</code>（换成你抓到的值）</td></tr>
+        <tr><td>某种操作码</td><td><code>infiniband.bth.opcode == 0x0a</code>（RDMA Write Only）</td></tr>
+        <tr><td>只看 RDMA Write 首包（带地址信息）</td><td><code>infiniband.reth</code></td></tr>
+        <tr><td>统计各 UDP 流</td><td>Statistics → Conversations → UDP</td></tr>
+      </tbody>
+    </table>
+    <p>RC 服务常见操作码（BTH Opcode）：</p>
+    <table>
+      <thead><tr><th>操作码</th><th>含义</th><th>操作码</th><th>含义</th></tr></thead>
+      <tbody>
+        <tr><td>0x00 / 0x01 / 0x02 / 0x04</td><td>Send First / Middle / Last / Only</td><td>0x0c</td><td>RDMA Read Request</td></tr>
+        <tr><td>0x06 / 0x07 / 0x08 / 0x0a</td><td>RDMA Write First / Middle / Last / Only</td><td>0x0d–0x10</td><td>RDMA Read Response First / Middle / Last / Only</td></tr>
+        <tr><td>0x11</td><td>Acknowledge</td><td>0x12</td><td>Atomic Acknowledge</td></tr>
+      </tbody>
+    </table>
+
+    <h4>20.7.4 用控制面的值给数据面“对账”</h4>
+    <p>perftest 控制面（TCP 18515）交换的地址信息，在数据面包里应能一一找到。以下是协议层面的预期对应关系；本实验的实测结果已全部对上，见 20.8.9：</p>
+    <table>
+      <thead><tr><th>控制面（108 字节地址块 / 8 字节参数）</th><th>数据面（BTH / RETH / IP）预期</th></tr></thead>
+      <tbody>
+        <tr><td>server 的 QPN（如 0x18e）</td><td>client→server 所有包的 BTH <code>Destination Queue Pair</code></td></tr>
+        <tr><td>client 的 QPN（如 0x8f）</td><td>server→client 的 ACK 的 BTH <code>Destination Queue Pair</code></td></tr>
+        <tr><td>client 的 PSN</td><td>第一个 RDMA Write 包的 BTH <code>PSN</code>，之后每包加 1</td></tr>
+        <tr><td>server 的 RKey 和 VAddr</td><td>RDMA Write First/Only 包的 RETH <code>Remote Key</code> / <code>Virtual Address</code></td></tr>
+        <tr><td>消息大小 65536</td><td>RETH <code>DMA Length</code> = 65536；MTU 4096 时每条消息拆成 16 个包：1 个 First、14 个 Middle、1 个 Last</td></tr>
+        <tr><td>GID <code>::ffff:192.168.20.x</code></td><td>IP 源/目的地址为 192.168.20.11 / 192.168.20.12</td></tr>
+        <tr><td>—</td><td>UDP 目的端口 4791；UDP 源端口随流变化（用于 ECMP 哈希）</td></tr>
+      </tbody>
+    </table>
+    <p>另外观察：IP 头的 DSCP/ECN 取值（本实验没有交换机，也没配 PFC/ECN，预期无拥塞标记）；ACK 包出现的频率（是每个消息一个还是更稀疏，取决于 ACK 请求位 <code>A</code>）。</p>
+
+    <h4>20.7.5 AppArmor 长期方案与其他备选</h4>
+    <p>本实验已用 <code>/tmp/tcpdump-noaa</code> 绕过，不必编译。若希望系统路径的 <code>tcpdump</code> 也能用：</p>
+    <ol>
+      <li><strong>临时放宽（complain 模式，只记日志不拦截）</strong>：
+        <pre><code>sudo aa-complain /usr/bin/tcpdump
+# 恢复：sudo aa-enforce /usr/bin/tcpdump</code></pre>
+      </li>
+      <li><strong>改 AppArmor 配置文件（未在本实验执行）</strong>：编辑 <code>/etc/apparmor.d/usr.bin.tcpdump</code>（或本地覆盖文件），允许读 <code>/etc/libibverbs.d/</code> 以及 RDMA 相关路径，然后 <code>sudo apparmor_parser -r /etc/apparmor.d/usr.bin.tcpdump</code>。改之前先备份。</li>
+      <li><strong>完全禁用该配置文件（不推荐，仅排查用）</strong>：<code>sudo aa-disable /usr/bin/tcpdump</code>。</li>
+      <li><strong>交换机端口镜像（SPAN）</strong>：最通用，但本实验是 DAC 直连、没有交换机，暂不可用。</li>
+      <li><strong>硬件计数器</strong>：只能证明有 RoCE 包经过网卡，看不到包内容，见 16 节。</li>
+    </ol>
+
+    <h3>20.8 完整抓包分析：roce-data-ubuntu2.pcap（控制面 → 数据面）</h3>
+    <p>这是第一份同时包含控制面和数据面的抓包。下面按文件里的先后顺序，从 TCP 握手一直分析到连接关闭。所有数值都来自 tshark 4.6.5 对该文件的解码（配合 20.5.1 的 <code>perftest-ctrl.lua</code>）；标有“推断”的内容是我的判断，不是文件直接给出的事实。</p>
+
+    <h4>20.8.1 文件概况</h4>
+    <table>
+      <thead><tr><th>项目</th><th>内容</th></tr></thead>
+      <tbody>
+        <tr><td>文件</td><td><code>roce-data-ubuntu2.pcap</code>（副本在 <code>roce-esxi-lab/</code>），559,980 字节，链路类型 Ethernet，snaplen 10000</td></tr>
+        <tr><td>抓取点</td><td>ubuntu2（server，192.168.20.12）的 RDMA 设备 <code>rocep3s0</code>，用 <code>/tmp/tcpdump-noaa</code></td></tr>
+        <tr><td>测试命令</td><td><code>ib_write_bw -d rocep3s0 -x 3 -F --report_gbits -s 65536 -n 10</code>（client 填数据面 IP 192.168.20.12）</td></tr>
+        <tr><td>包数 / 时长</td><td>182 个包 / 1.236 秒（2026-11-23 18:50:50.78 – 18:50:52.02）</td></tr>
+        <tr><td>协议分布</td><td>TCP 38 个（其中 28 个带 perftest 数据，10 个是纯 ACK / 握手 / 挥手）；UDP 4791（RoCEv2）144 个，其中 133 个 RDMA Write 数据包、11 个 ACK</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box">
+      这个文件回答了 20.7 里两个待验证的问题：① RDMA sniffer <strong>同时抓到了收和发两个方向</strong>（client 发来的 WRITE 和 server 发出的 ACK 都在）；
+      ② 它<strong>也抓到了走内核的 TCP 控制连接</strong>（SYN、SYN/ACK 双方向都在），所以一个文件里就有完整的控制面和数据面。
+    </div>
+
+    <h4>20.8.2 读这个文件前必须知道的三个限制</h4>
+    <div class="info-box warning">
+      <ol>
+        <li><strong>时间戳不是线上的真实时间。</strong>libpcap 的 RDMA 模块读出包时才调用 <code>gettimeofday()</code> 打时间戳（源码里如此）。
+          160 个数据面包在文件里跨度 1.112 ms，按此算只有约 4.8 Gb/s；而 perftest 报告 23.42 Gb/s，10 × 64 KB 的实际传输只需约 224 µs。
+          所以<strong>不要用这个文件的时间戳计算带宽或微秒级时延</strong>，只能看先后顺序。</li>
+        <li><strong>抓包本身有丢包。</strong>该模块只有 128 个接收缓冲（源码 <code>RDMASNIFF_NUM_RECEIVES = 128</code>），突发流量时会丢。
+          根据 PSN，10 条消息共 160 个包（PSN 7478608–7478767），文件里只有 133 个数据包，缺 27 个（PSN 7478740–7478766）；ACK 也缺最后几个。</li>
+        <li><strong>丢的是抓包，不是网络。</strong>依据：perftest 正常完成了 10 次迭代并回报结果（#168–#177），且最后一个捕获的 PSN 7478767 恰好等于起始 PSN + 160 − 1，说明 160 个包都发出了。</li>
+      </ol>
+    </div>
+
+    <h4>20.8.3 时间线总览</h4>
+    <table>
+      <thead><tr><th>阶段</th><th>包号</th><th>文件内时间</th><th>内容</th></tr></thead>
+      <tbody>
+        <tr><td>① TCP 建连</td><td>#1–#3</td><td>0 s</td><td>client 36594 → server 18515，三次握手</td></tr>
+        <tr><td>—</td><td>—</td><td>0 → 1.000 s</td><td>约 1 秒没有任何数据（与 20.1–20.6 的管理网抓包一致）</td></tr>
+        <tr><td>② 参数交换</td><td>#4–#13</td><td>1.0004–1.0014 s</td><td>版本串、两个 4 字节值、一个 2 字节字符串</td></tr>
+        <tr><td>③ QP 地址块（前 3 轮）</td><td>#14–#19</td><td>1.0126–1.0149 s</td><td>双方交换 QPN、PSN、RKey、VAddr、GID，连续 3 轮，内容相同</td></tr>
+        <tr><td>④ RDMA Write 数据面</td><td>#20–#163</td><td>1.0150–1.0161 s</td><td>UDP 4791，RC RDMA WRITE First / Middle / Last + ACK</td></tr>
+        <tr><td>⑤ 静默</td><td>#164</td><td>1.0551 s</td><td>只有一个 client 的 TCP ACK；随后约 218.8 ms 无包</td></tr>
+        <tr><td>⑥ 结果交换</td><td>#165–#177</td><td>1.2349–1.2354 s</td><td>QP 地址块第 4 轮，再交换 5 对 8 字节数值（消息大小、迭代次数、带宽、消息率）</td></tr>
+        <tr><td>⑦ 最后一轮 + 关闭</td><td>#178–#182</td><td>1.2357 s</td><td>QP 地址块第 5 轮，随后 server 先发 FIN，四次挥手完成</td></tr>
+      </tbody>
+    </table>
+
+    <h4>20.8.4 阶段①：TCP 建连（#1–#3）</h4>
+    <table>
+      <thead><tr><th>包</th><th>方向</th><th>内容</th></tr></thead>
+      <tbody>
+        <tr><td>#1</td><td>client → server</td><td><code>192.168.20.11:36594 → 192.168.20.12:18515</code> SYN；MSS 8960、SACK、时间戳、窗口缩放 10（×1024）</td></tr>
+        <tr><td>#2</td><td>server → client</td><td>SYN, ACK；选项与 client 相同</td></tr>
+        <tr><td>#3</td><td>client → server</td><td>ACK，连接建立</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li>因为 client 命令里填的是 <strong>数据面 IP</strong>，这条控制连接走的是 192.168.20.x，而不是管理网 192.168.50.x，所以能被 <code>rocep3s0</code> 的 sniffer 抓到。</li>
+      <li>MSS 8960 说明这条 TCP 路径的网口 MTU 是 9000（推断：8960 = 9000 − 20 IP − 20 TCP）。RoCE 数据面的路径 MTU 是 4096，二者互不相关。</li>
+    </ul>
+
+    <h4>20.8.5 阶段②：perftest 参数交换（#4–#13）</h4>
+    <table>
+      <thead><tr><th>包</th><th>方向</th><th>长度</th><th>内容</th><th>含义</th></tr></thead>
+      <tbody>
+        <tr><td>#4 / #6</td><td>C→S / S→C</td><td>16 B</td><td>ASCII <code>6.24</code>，双方一致</td><td>perftest 版本串（已确认）</td></tr>
+        <tr><td>#8 / #9</td><td>C→S / S→C</td><td>4 B</td><td>32 位整数 <code>4096</code>，双方一致</td><td>很可能是 MTU（推断）</td></tr>
+        <tr><td>#10 / #11</td><td>C→S / S→C</td><td>4 B</td><td>32 位整数 <code>64</code>，双方一致</td><td>含义未确认</td></tr>
+        <tr><td>#12 / #13</td><td>C→S / S→C</td><td>2 B</td><td>字符串 <code>"5"</code>，双方一致</td><td>含义未确认</td></tr>
+      </tbody>
+    </table>
+    <p>这一阶段 client 发出 16 + 4 + 4 + 2 = 26 字节，TCP 序号从 1 走到 27，和 #14 的起始序号一致（#5、#7 是纯 ACK）。双方发送的内容完全对称，符合“互相核对参数”的做法。</p>
+
+    <h4>20.8.6 阶段③：QP 地址块（#14–#19，以及之后的 #165/#166、#178/#179）</h4>
+    <p>108 字节 ASCII，格式 <code>LID:out_reads:QPN:PSN:RKey:VAddr:GID(16 字节):末尾32位:</code>，按 20.5.1 的解析器逐项解码：</p>
+    <table>
+      <thead><tr><th>字段</th><th>client（ubuntu1）</th><th>server（ubuntu2）</th></tr></thead>
+      <tbody>
+        <tr><td>LID</td><td>0000</td><td>0000（RoCE 无 LID）</td></tr>
+        <tr><td>out_reads</td><td>0001</td><td>0001</td></tr>
+        <tr><td>QPN</td><td><code>0x90</code>（144）</td><td><code>0x18f</code>（399）</td></tr>
+        <tr><td>PSN（起始）</td><td><code>0x721d50</code>（7478608）</td><td><code>0x1726af</code>（1517231）</td></tr>
+        <tr><td>RKey</td><td><code>0x180e00</code></td><td><code>0x1bee00</code></td></tr>
+        <tr><td>VAddr</td><td><code>0x00007995c65ad000</code></td><td><code>0x000077d520a6d000</code></td></tr>
+        <tr><td>GID</td><td><code>::ffff:192.168.20.11</code></td><td><code>::ffff:192.168.20.12</code></td></tr>
+        <tr><td>末尾 32 位字段</td><td>0</td><td>0</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li>全程共 <strong>5 轮</strong>：数据前 3 轮（#14/15、#16/17、#18/19），数据后 2 轮（#165/166、#178/179）。5 轮内容完全相同，用途未确认。</li>
+      <li>本次的 QPN（0x90 / 0x18f）和 20.5 节管理网抓包里的（0x8f / 0x18e）不同，因为是另一次运行，创建了新的 QP；PSN、VAddr 每次运行也是随机的。</li>
+      <li>数据前 3 轮 + 参数交换共用掉 client 的 TCP 序号 1–351，之后 client 的 ACK（#164）确认到 351。</li>
+    </ul>
+
+    <h4>20.8.7 阶段④：RDMA Write 数据面（#20–#163）</h4>
+    <h5>（1）单个数据包的结构（以 #20 为例，实测）</h5>
+    <table>
+      <thead><tr><th>层</th><th>字节</th><th>实测取值</th></tr></thead>
+      <tbody>
+        <tr><td>Ethernet</td><td>14</td><td>源 <code>50:6b:4b:40:db:e8</code> → 目的 <code>50:6b:4b:40:db:e9</code>（厂商 Mellanox）</td></tr>
+        <tr><td>IPv4</td><td>20</td><td>192.168.20.11 → 192.168.20.12；DSCP 0（CS0）；ECN = <code>10</code>（ECT(0)）；TTL 64；DF 置位；不分片</td></tr>
+        <tr><td>UDP</td><td>8</td><td>目的端口 <strong>4791</strong>；源端口 <code>57459</code>；UDP 校验和为 0（Wireshark 显示 Not present）</td></tr>
+        <tr><td>BTH</td><td>12</td><td>Opcode、P_Key <code>0xffff</code>、MigReq = 1、Destination QP、Acknowledge Request（A 位）、PSN</td></tr>
+        <tr><td>RETH</td><td>16（仅 First 包）</td><td>Virtual Address、Remote Key、DMA Length</td></tr>
+        <tr><td>载荷</td><td>4096</td><td>= 路径 MTU</td></tr>
+        <tr><td>ICRC</td><td>4</td><td><code>0xe56a1ade</code>（#20）</td></tr>
+      </tbody>
+    </table>
+    <p>帧长对账：First 包 14 + 20 + 8 + 12 + 16 + 4096 + 4 = <strong>4170</strong>；Middle / Last 包 14 + 20 + 8 + 12 + 4096 + 4 = <strong>4154</strong>；ACK 包 14 + 20 + 8 + 12 + 4（AETH）+ 4 = <strong>62</strong>。文件里的帧长与此完全一致。</p>
+    <ul>
+      <li>两个 MAC 只差最后一个字节（…e8 / …e9），与“同一张双口卡的两个口用 DAC 互连”一致（推断）。</li>
+      <li>全部 144 个 RoCE 包的 UDP 源端口都是 57459：一个 QP 对应一条固定的 UDP 流；源端口在 RoCEv2 里用作路径选择的“熵”，本实验只有一条直连链路，无意义。</li>
+      <li>全部 144 个包 ECN 都是 ECT(0)，没有 CE 标记；这是预期的，没有交换机就没有拥塞标记。</li>
+    </ul>
+
+    <h5>（2）消息切分：每条 64 KB 消息 = 16 个包</h5>
+    <p>每条消息按 MTU 4096 切成 First × 1 + Middle × 14 + Last × 1，PSN 逐包加 1。First 包带 RETH，说明这条消息要写到哪里、写多长；后续包不再带地址。</p>
+    <table>
+      <thead><tr><th>消息</th><th>文件内包号（含夹杂的 ACK）</th><th>PSN 范围</th><th>捕获情况</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>#20–#36</td><td>7478608–7478623</td><td>16 / 16</td></tr>
+        <tr><td>2</td><td>#37–#53</td><td>7478624–7478639</td><td>16 / 16</td></tr>
+        <tr><td>3</td><td>#54–#71</td><td>7478640–7478655</td><td>16 / 16</td></tr>
+        <tr><td>4</td><td>#72–#88</td><td>7478656–7478671</td><td>16 / 16</td></tr>
+        <tr><td>5</td><td>#89–#106</td><td>7478672–7478687</td><td>16 / 16</td></tr>
+        <tr><td>6</td><td>#107–#123</td><td>7478688–7478703</td><td>16 / 16</td></tr>
+        <tr><td>7</td><td>#124–#141</td><td>7478704–7478719</td><td>16 / 16</td></tr>
+        <tr><td>8</td><td>#142–#158</td><td>7478720–7478735</td><td>16 / 16</td></tr>
+        <tr><td>9</td><td>#159–#162</td><td>7478736–7478751</td><td>只捕获前 4 个（736–739），缺 12 个（740–751）</td></tr>
+        <tr><td>10</td><td>#163</td><td>7478752–7478767</td><td>只捕获最后 1 个（767，Last），缺 15 个（752–766）</td></tr>
+      </tbody>
+    </table>
+    <p>缺失合计 12 + 15 = 27 个，全部是抓包缓冲溢出造成的（见 20.8.2）。10 条消息的 RETH 全部相同：<code>VA = 0x000077d520a6d000</code>、<code>R_Key = 0x001bee00</code>、<code>DMA Length = 65536</code>——perftest 每次迭代写到 server 的同一块内存。</p>
+
+    <h5>（3）ACK 机制：A 位触发，ACK 的 PSN 与 A 位包一一对应</h5>
+    <p>RC 服务里发送方在 BTH 的 A 位请求确认，接收方回 ACK（Opcode 0x11）。实测规律：</p>
+    <ul>
+      <li>A 位在<strong>每条消息的 Last 包</strong>上置位；另外在 PSN = 起始 + 1、+33、+65、+97、+129（即 7478609、7478641、7478673、7478705、7478737）的 Middle 包上也置位，间隔 32 个 PSN。</li>
+      <li>文件里 11 个 ACK 的 PSN，正好等于上面这些 A 位包的 PSN，没有例外。</li>
+      <li>ACK 里的 MSN（Message Sequence Number）等于已完成的消息数，Middle 包触发的 ACK 不增加 MSN。</li>
+    </ul>
+    <table>
+      <thead><tr><th>ACK 包号</th><th>确认的 PSN</th><th>对应的数据包</th><th>Syndrome</th><th>MSN</th></tr></thead>
+      <tbody>
+        <tr><td>#31</td><td>7478609</td><td>消息 1 的 Middle（A 位）</td><td>0（ACK）</td><td>0</td></tr>
+        <tr><td>#41</td><td>7478623</td><td>消息 1 的 Last</td><td>0</td><td>1</td></tr>
+        <tr><td>#58</td><td>7478639</td><td>消息 2 的 Last</td><td>0</td><td>2</td></tr>
+        <tr><td>#61</td><td>7478641</td><td>消息 3 的 Middle（A 位）</td><td>0</td><td>2</td></tr>
+        <tr><td>#77</td><td>7478655</td><td>消息 3 的 Last</td><td>0</td><td>3</td></tr>
+        <tr><td>#94</td><td>7478671</td><td>消息 4 的 Last</td><td>0</td><td>4</td></tr>
+        <tr><td>#97</td><td>7478673</td><td>消息 5 的 Middle（A 位）</td><td>0</td><td>4</td></tr>
+        <tr><td>#113</td><td>7478687</td><td>消息 5 的 Last</td><td>0</td><td>5</td></tr>
+        <tr><td>#130</td><td>7478703</td><td>消息 6 的 Last</td><td>0</td><td>6</td></tr>
+        <tr><td>#132</td><td>7478705</td><td>消息 7 的 Middle（A 位）</td><td>0</td><td>6</td></tr>
+        <tr><td>#148</td><td>7478719</td><td>消息 7 的 Last</td><td>0</td><td>7</td></tr>
+      </tbody>
+    </table>
+    <p>后面 A 位包（7478735、7478737、7478767，以及缺失的 7478751）的 ACK 没有出现在文件里，同样是抓包丢失；perftest 随后正常结束，说明这些 ACK client 都收到了。</p>
+
+    <h5>（4）这一阶段没有出现的东西</h5>
+    <ul>
+      <li>没有 NAK（所有 ACK 的 Syndrome 都是 0）；已捕获的数据包 PSN 严格递增，没有重复，没有重传迹象（受限于上面的丢包，只能说“文件内未见”）。</li>
+      <li>没有 CNP（拥塞通知包）、没有 CE 标记：直连、无拥塞。</li>
+      <li>server 没有回任何“应用层”数据，只有传输层 ACK：这就是 RDMA Write 的单边语义（对端的应用层不参与）。</li>
+    </ul>
+
+    <h4>20.8.8 阶段⑤⑥⑦：静默、结果交换与关闭（#164–#182）</h4>
+    <table>
+      <thead><tr><th>包</th><th>方向</th><th>原始值（hex）</th><th>解码</th><th>含义</th></tr></thead>
+      <tbody>
+        <tr><td>#164</td><td>C→S</td><td>TCP ACK</td><td>—</td><td>确认到序号 351（server 前 3 轮地址块），晚于 #19 约 40 ms，符合 Linux 延迟 ACK 的典型值（推断）</td></tr>
+        <tr><td>#168</td><td>C→S</td><td><code>0000000000010000</code></td><td>65536</td><td>消息大小（与 RETH DMA Length 一致）</td></tr>
+        <tr><td>#169</td><td>S→C</td><td><code>0000000540000000</code></td><td>—</td><td>含义未确认</td></tr>
+        <tr><td>#170</td><td>C→S</td><td><code>000000000000000a</code></td><td>10</td><td>迭代次数（与 PSN 范围 160 = 10 × 16 一致）</td></tr>
+        <tr><td>#171</td><td>S→C</td><td><code>000000ff00000005</code></td><td>—</td><td>含义未确认</td></tr>
+        <tr><td>#172</td><td>C→S</td><td><code>40376cdc3516b574</code></td><td>double 23.4252</td><td>BW peak（Gb/s）</td></tr>
+        <tr><td>#173</td><td>S→C</td><td><code>4000000004010000</code></td><td>—</td><td>含义未确认</td></tr>
+        <tr><td>#174</td><td>C→S</td><td><code>40376cca50561b16</code></td><td>double 23.4250</td><td>BW average（Gb/s）</td></tr>
+        <tr><td>#175</td><td>S→C</td><td><code>0000000000000000</code></td><td>0</td><td>含义未确认</td></tr>
+        <tr><td>#176</td><td>C→S</td><td><code>3fa6e03d92741674</code></td><td>double 0.044680</td><td>MsgRate（Mpps）</td></tr>
+        <tr><td>#177</td><td>S→C</td><td><code>0000002000000000</code></td><td>—</td><td>含义未确认</td></tr>
+        <tr><td>#178 / #179</td><td>C→S / S→C</td><td>108 B</td><td>QP 地址块第 5 轮</td><td>内容与前 4 轮相同</td></tr>
+        <tr><td>#180 / #181 / #182</td><td>S→C / C→S / S→C</td><td>FIN,ACK / FIN,ACK / ACK</td><td>—</td><td>server 先关闭，四次挥手</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><strong>数值互相对得上：</strong>10 × 65536 × 8 = 5,242,880 bit，除以 23.42496 Gb/s 约 223.8 µs；10 条消息 ÷ 223.8 µs = 0.044680 Mpps，与 #176 的 0.044680 完全一致。client 上报的带宽和消息率自洽。</li>
+      <li><strong>server 的 5 个 8 字节回复没有解开：</strong>它们和 20.5 节管理网抓包里 server 的回复逐个相同（<code>0000000540000000</code>、<code>000000ff00000005</code>、<code>4000000004010000</code>、<code>0</code>、<code>0000002000000000</code>），虽然两次运行的迭代次数不同（5000 与 10），可见它们不随测试结果变化。</li>
+      <li>两端各发 606 字节：26（参数交换）+ 540（5 轮 × 108）+ 40（5 × 8），FIN 的序号 607 = 1 + 606，与文件吻合。</li>
+    </ul>
+
+    <h4>20.8.9 控制面与数据面的“对账”（实测）</h4>
+    <p>这是 20.7.4 里预期对应关系的实测结果，全部对上：</p>
+    <table>
+      <thead><tr><th>控制面（TCP 18515）</th><th>数据面（UDP 4791）实测</th><th>结果</th></tr></thead>
+      <tbody>
+        <tr><td>server QPN <code>0x18f</code></td><td>client → server 全部 133 个数据包的 BTH Destination QP = <code>0x00018f</code></td><td>一致</td></tr>
+        <tr><td>client QPN <code>0x90</code></td><td>server → client 全部 11 个 ACK 的 Destination QP = <code>0x000090</code></td><td>一致</td></tr>
+        <tr><td>client 起始 PSN <code>0x721d50</code>（7478608）</td><td>第一个 WRITE First 包的 PSN = 7478608，之后逐包加 1</td><td>一致</td></tr>
+        <tr><td>server RKey <code>0x1bee00</code></td><td>9 个 First 包的 RETH Remote Key = <code>0x001bee00</code></td><td>一致</td></tr>
+        <tr><td>server VAddr <code>0x000077d520a6d000</code></td><td>9 个 First 包的 RETH Virtual Address 相同</td><td>一致</td></tr>
+        <tr><td>消息大小 65536（#168）</td><td>RETH DMA Length = 65536；16 个包 × 4096 B = 65536 B</td><td>一致</td></tr>
+        <tr><td>迭代次数 10（#170）</td><td>PSN 范围 7478608–7478767 共 160 个 = 10 × 16</td><td>一致</td></tr>
+        <tr><td>GID <code>::ffff:192.168.20.11 / .12</code></td><td>IP 源 / 目的地址 192.168.20.11 → 192.168.20.12</td><td>一致</td></tr>
+        <tr><td>—</td><td>UDP 目的端口 4791；源端口全程固定为 57459</td><td>符合 RoCEv2</td></tr>
+      </tbody>
+    </table>
+
+    <h4>20.8.10 结论与待跟进</h4>
+    <ol>
+      <li><strong>控制面到数据面的链路闭合了</strong>：TCP 18515 上交换的 QPN、PSN、RKey、VAddr、GID 和消息参数，在 UDP 4791 的 BTH / RETH / IP 头里逐项复现。</li>
+      <li>数据面 RDMA Write 的行为符合 RC 协议：First/Middle/Last 切分、PSN 连续、A 位请求 ACK、ACK 的 PSN 与 A 位包对应、MSN 随消息完成递增。</li>
+      <li>文件内没有 NAK、CNP、CE 标记或重传迹象，与“点对点 DAC、无拥塞”的预期一致（受限于抓包丢失，仅限已捕获部分）。</li>
+      <li><strong>抓包丢失 27 个数据包和若干 ACK</strong>，原因是 libpcap RDMA 模块只有 128 个接收缓冲且在用户态轮询。想抓得更完整，需要降低突发量，比如更小的消息或更少的在途包；具体参数（例如 <code>-t</code> 发送深度）我没有试过。</li>
+      <li><strong>修正 20.6 第 4 条的说法：</strong>此前我把管理网抓包中约 467 ms 的静默窗口说成“与一次短 <code>ib_write_bw</code> 的量级相符”，这个判断不成立。本次只发 10 × 64 KB（实际传输约 224 µs），数据面结束到结果交换之间仍然有约 218.8 ms 的静默。静默时长不能仅用传输时间解释，原因尚未确认（可能是 perftest 自身的等待，未核实）。</li>
+      <li>仍未解决：server 的 5 个 8 字节回复的含义；5 轮 QP 地址块的用途；4 字节值 64 与 2 字节 <code>"5"</code> 的含义。</li>
+    </ol>
+  </div>
+</section>
+
+<section class="section" id="troubleshoot">
+  <div class="section-header">21. 故障排查</div>
+  <div class="section-content">
+    <table>
+      <thead><tr><th>现象</th><th>优先查</th></tr></thead>
+      <tbody>
+        <tr><td><code>mlnx-tools: command not found</code></td><td>它是包名不是命令；26.04 官方源没有该包。用 <code>mstflint</code>（第 8.5 节）</td></tr>
+        <tr><td><code>ibdev2netdev: command not found</code></td><td>用 <code>rdma link show</code> 查看 RDMA 设备与 netdev 的对应关系</td></tr>
+        <tr><td><code>libibverbs: couldn't load driver 'libvmw_pvrdma…'</code> / <code>libionic…</code></td><td>正常警告，对应 VMware PVRDMA 和 AMD Pensando 网卡，本机没有，可以忽略</td></tr>
+        <tr><td>ESXi 第二台虚机加不上 PCI</td><td>先核 64-bit MMIO 与内存预留。课程走双 PF 直通，仍失败再 SR-IOV（第 5 节）</td></tr>
+        <tr><td>虚机里没有 mlx5</td><td>直通是否生效；<code>lspci -nn | grep -i mellanox</code>；<code>dmesg | grep -i mlx5</code></td></tr>
+        <tr><td>口 NO-CARRIER</td><td><code>ethtool</code> 速率、FEC；两端是否都在 25G；DAC 是否插紧</td></tr>
+        <tr><td>ping 通但 ib_write_bw 失败</td><td>ping 不证明 Verbs。查 GID 索引、<code>-x 3</code>、client 是否填数据面 IP、管理网 TCP 是否通</td></tr>
+        <tr><td>插光纤后 ESXi 死机（已遇到，重启后正常）</td><td>分阶段复现：VM 关机 → 单台开机 → 双台开机。用远程 syslog 与 <code>/var/log/vmkernel.log</code> 收集日志；没有显示器时无法看紫屏，可借显示器</td></tr>
+        <tr><td>一台 reboot 另一台 RoCE 死</td><td>双 PF 共享复位。固件操作安排在单台维护窗口；必要时改 SR-IOV</td></tr>
+        <tr><td>Ubuntu 安装卡在 <code>install kernel</code></td><td>先看 <code>curtin-install.log</code> 是否在变化。卡死则只重装系统盘（第 6 节）</td></tr>
+        <tr><td>VPI 口显示 InfiniBand</td><td><code>LINK_TYPE_Px=2</code> 后冷启动两台</td></tr>
+      </tbody>
+    </table>
+    <h3>21.2 系统与日志</h3>
+    <pre><code>dmesg -T | grep -iE 'mlx5|ib_core|roce'
+ethtool -S ens64np0 | egrep 'error|discard|crc|symbol'</code></pre>
+  </div>
+</section>
+
+<section class="section" id="checklist">
+  <div class="section-header">22. 验收清单与实测记录</div>
+  <div class="section-content">
+    <table>
+      <thead><tr><th>主机</th><th>数据口（rdma link）</th><th>RoCE IP</th><th>RDMA 设备</th><th>GID[3] 末 32 bit</th></tr></thead>
+      <tbody>
+        <tr><td>VM-A（ubuntu1）客户端</td><td>ens64np0</td><td>192.168.20.11</td><td>mlx5_0 port 1，ACTIVE / LINK_UP（测试时的名字，重启后为 rocep3s0）</td><td>c0a8:140b</td></tr>
+        <tr><td>VM-B（ubuntu2）服务端</td><td>ens64np1</td><td>192.168.20.12</td><td>mlx5_0 port 1（重启后为 rocep3s0）</td><td>c0a8:140c</td></tr>
+      </tbody>
+    </table>
+    <table>
+      <thead><tr><th>#</th><th>检查项</th><th>状态</th></tr></thead>
+      <tbody>
+        <tr><td>1</td><td>ESXi 双 PF 直通（T-PF1 两个 Function 均为 <code>true</code>；两台能同时开机）</td><td>通过</td></tr>
+        <tr><td>2</td><td>驱动：<code>mlx5_core</code> 正常；RDMA 包均为 26.04 官方版本（rdma-core / libibverbs 61.0，perftest 25.01.0）；<code>ldd ib_write_bw</code> 无 not found</td><td>通过</td></tr>
+        <tr><td>3</td><td>SSH 只走 192.168.50.x；默认路由只走 VMXNET3</td><td>通过</td></tr>
+        <tr><td>4</td><td><code>ethtool</code>：Link detected yes，Speed 25000Mb/s</td><td>通过</td></tr>
+        <tr><td>5</td><td><code>ibv_devinfo</code>：link_layer Ethernet，state PORT_ACTIVE，active_mtu 4096</td><td>通过</td></tr>
+        <tr><td>6</td><td><code>rdma link</code>：ACTIVE / LINK_UP，netdev 绑定数据口</td><td>通过</td></tr>
+        <tr><td>7</td><td>GID[3] 为 RoCE v2，映射数据口 IPv4</td><td>通过</td></tr>
+        <tr><td>8</td><td><code>ping -I 数据口</code> 双向通（只证明 IP）</td><td>通过</td></tr>
+        <tr><td>9</td><td><code>ib_write_bw -x 3</code>：24.49 Gb/s（25G 线速约 98%）</td><td>通过</td></tr>
+        <tr><td>10</td><td>5 分钟持续写入（<code>-D 300</code>）无掉速</td><td>通过</td></tr>
+        <tr><td>11</td><td><code>ib_write_lat</code> 2 B：typical 1.15 µs，99% 1.34 µs</td><td>通过</td></tr>
+        <tr><td>12</td><td>负例：RoCE 口 down 后 SSH 仍能登录（第 16.4 节）</td><td>通过</td></tr>
+        <tr><td>13</td><td>T-PF4 隔离：两台各自 Guest 重启，设备恢复；名字由 mlx5_0 变为 rocep3s0（第 19 节）</td><td>通过（第 19 节）</td></tr>
+        <tr><td>14</td><td>ESXi syslog 复核：无 panic / lockup / nmlx5 错误（仅宿主机启动期 PCI / non-ACS 提示）</td><td>通过</td></tr>
+        <tr><td>15</td><td>NCCL（可选，第 18 节）</td><td>未做</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box success">
+      第 1–11 项通过：无交换机点对点 RoCEv2 的基础验证已完成，可以进入带宽与稳定性实验。第 12–14 项补完后，本实验的主机与链路部分收尾。3.7 之后的交换机、PFC、ECN 不在本手册范围。
+    </div>
+  </div>
+</section>
+
+<section class="section" id="qos">
+  <div class="section-header">23. QoS 测试（PFC / ECN）：分两阶段，本节命令尚未执行</div>
+  <div class="section-content">
+    <h3>23.1 先说结论</h3>
+    <table>
+      <thead><tr><th>能测什么</th><th>不能测什么</th></tr></thead>
+      <tbody>
+        <tr><td>PFC / ECN 配置是否生效（<code>dcb</code>、sysfs）</td><td><strong>拥塞下的 PFC 暂停</strong>：需要两个以上发送端抢同一个接收口</td></tr>
+        <tr><td>DSCP → 优先级映射是否生效（计数器按优先级增长）</td><td><strong>ECN 标记与 CNP 闭环</strong>：需要拥塞点打 CE 标记</td></tr>
+        <tr><td>开 QoS 后 RoCE 仍能跑满带宽（无回归）</td><td>交换机 QoS 与 ETS 带宽分配（不在两台直连范围内）</td></tr>
+      </tbody>
+    </table>
+    <p>两台 VM 直连、无交换机，<strong>没有任何拥塞点</strong>，因此 PFC 不会因为拥塞而暂停，ECN 不会打 CE 标记。阶段 A 只验证“配置生效且不影响数据面”；阶段 B 才能验证拥塞行为，需要交换机（见 23.5）。</p>
+
+    <h3>23.2 工具（26.04 官方源，不用 mlnx_qos）</h3>
+    <ul>
+      <li><code>dcb</code>（iproute2 子命令）：PFC（<code>dcb pfc</code>）、ETS（<code>dcb ets</code>）、APP 映射（<code>dcb app</code>）。加入第一条 DSCP 映射后，mlx5 驱动会自动把信任模式从 PCP 切到 DSCP；删除最后一条后切回 PCP。</li>
+      <li>ECN / DCQCN：内核 sysfs，<code>/sys/class/net/&lt;netdev&gt;/ecn/roce_np/</code> 与 <code>roce_rp/</code>，按优先级 <code>enable/0..7</code> 开关；<code>cnp_dscp</code> 设 CNP 的 DSCP。</li>
+      <li>计数器：<code>ethtool -S</code>，看 per-priority 字节数、pause 与 ECN 相关计数。</li>
+    </ul>
+    <div class="info-box warning">
+      <strong>风险点：固件能力不一定支持。</strong>mlx5 的 DSCP 映射依赖固件能力（QCAM / QPTS / QPDPM）。若 <code>dcb ... set</code> 返回 <code>Operation not supported</code>，说明固件不支持，只能通过 <code>mstconfig</code> 改固件配置。但本实验中网卡已直通给虚机，<code>mstconfig</code> 报 vfio 错误（见第 9 节），因此只能在 ESXi 宿主或维护窗口处理，本节不展开。
+    </div>
+
+    <h4>23.2.1 dcb 是什么</h4>
+    <p><strong>dcb</strong> 是 Linux 上配置数据中心桥接（DCB，Data Center Bridging）的命令行工具，属于 <code>iproute2</code> 套件。DCB 是 IEEE 对以太网的一组增强，让以太网在拥塞时尽量不丢包，RoCE 依赖这一点。</p>
+    <table>
+      <thead><tr><th>标准</th><th>功能</th><th>作用</th><th>dcb 对应命令</th></tr></thead>
+      <tbody>
+        <tr><td>802.1Qbb</td><td>PFC（优先级流控）</td><td>按优先级暂停：某一类流量拥塞时只暂停这一类，不影响其他类</td><td><code>dcb pfc</code></td></tr>
+        <tr><td>802.1Qaz</td><td>ETS（增强传输选择）</td><td>给各流量类分配带宽比例，例如 70% 给存储、30% 给 RoCE</td><td><code>dcb ets</code></td></tr>
+        <tr><td>802.1Qaz</td><td>DCBX（配置交换）</td><td>通过 LLDP 与对端交换 PFC/ETS 配置</td><td>通常由 lldpad 等处理，dcb 只管本端</td></tr>
+      </tbody>
+    </table>
+    <p>dcb 的对象和用途：</p>
+    <ul>
+      <li><code>app</code>：APP 映射表，决定某类流量（如 DSCP 26）进入哪个优先级。</li>
+      <li><code>pfc</code>：每个优先级的 PFC 开关。</li>
+      <li><code>ets</code>：各流量类的带宽比例和调度方式。</li>
+      <li><code>buffer</code>：端口缓冲区的分配。</li>
+      <li><code>maxrate</code>：每个流量类的最大发送速率。</li>
+    </ul>
+    <p><strong>工作方式：</strong>dcb 通过 netlink 与内核的 DCB 接口（dcbnl）通信，由网卡驱动（本实验是 mlx5）执行。它只配置<strong>本机这个网口</strong>，不会修改对端；两端要自己分别配置，并保持一致。</p>
+    <pre><code># 格式：dcb &lt;对象&gt; &lt;命令&gt; dev &lt;网口&gt; &lt;参数&gt;
+sudo dcb pfc set dev ens64np0 prio-pfc 0:off 1:off 2:off 3:on 4:off 5:off 6:off 7:off
+sudo dcb app add dev ens64np0 dscp-prio 26:3     # DSCP 26 → 优先级 3
+sudo dcb app show dev ens64np0 dscp-prio
+sudo dcb pfc show dev ens64np0</code></pre>
+    <p>APP 条目的格式是 <code>值:优先级</code>，<code>dscp-prio 26:3</code> 即“DSCP 26 映射到优先级 3”。</p>
+    <div class="info-box warning">
+      <strong>本实验的状态：</strong>dcb 尚未在 ubuntu1 / ubuntu2 上执行过，是否已安装、是否能对 ConnectX-4 Lx 生效都还没有验证。
+      先用 <code>command -v dcb &amp;&amp; dpkg -S "$(command -v dcb)"</code> 确认。若返回 <code>Operation not supported</code>，通常是固件能力（QCAM / QPTS / QPDPM）不足，需要改固件，直通环境下见第 9 节。
+      没有交换机时，dcb 只能验证本端配置，看不到拥塞下的效果。
+    </div>
+    <p><strong>与 mlnx_qos 的关系：</strong>mlnx_qos 是 MLNX_OFED 提供的 NVIDIA 工具，26.04 官方源里没有。dcb 是 Linux 上的通用替代，覆盖 PFC、ETS 和 APP 映射。</p>
+
+    <h3>23.3 阶段 A：两台 VM 直连（当前环境，可以做）</h3>
+    <p>两台都做，接口名分别是 ubuntu1 <code>ens64np0</code>、ubuntu2 <code>ens64np1</code>，两端配置必须一致。</p>
+    <pre><code># 0. 基线（两台）
+command -v dcb || echo "dcb 未安装：先 dpkg -S 或 apt-file 找 iproute2 子命令"
+sudo dcb pfc show dev ens64np0
+sudo dcb ets show dev ens64np0
+sudo dcb app show dev ens64np0
+ethtool -S ens64np0 > /tmp/ethtool-before.txt
+
+# 1. 开 PFC，只开优先级 3（两端都开）
+sudo dcb pfc set dev ens64np0 prio-pfc 0:off 1:off 2:off 3:on 4:off 5:off 6:off 7:off
+
+# 2. DSCP 26 → 优先级 3（DSCP 26 对应 TOS 字节 104 = 26 &lt;&lt; 2）
+sudo dcb app add dev ens64np0 dscp-prio 26:3
+sudo dcb app show dev ens64np0 dscp-prio
+
+# 3. 在优先级 3 开 ECN（RP 与 NP 都开）
+echo 1 | sudo tee /sys/class/net/ens64np0/ecn/roce_np/enable/3
+echo 1 | sudo tee /sys/class/net/ens64np0/ecn/roce_rp/enable/3
+cat /sys/class/net/ens64np0/ecn/roce_np/cnp_dscp
+
+# 4. 带 DSCP 26 跑 perftest（先确认 perftest 的 traffic class 选项名）
+ib_write_bw --help | grep -i -E 'tclass|traffic|sl'
+# 期望类似 --tclass；取值 104（= DSCP 26 &lt;&lt; 2），具体写法以 --help 为准
+# ubuntu2（server）
+ib_write_bw -d rocep3s0 -x 3 -F --report_gbits -s 65536 -n 1000 --tclass 104
+# ubuntu1（client）
+ib_write_bw -d rocep3s0 -x 3 -F --report_gbits -s 65536 -n 1000 --tclass 104 192.168.20.12
+
+# 5. 测试后计数器对比（两台）
+ethtool -S ens64np0 > /tmp/ethtool-after.txt
+diff /tmp/ethtool-before.txt /tmp/ethtool-after.txt | grep -i -E 'prio3|pause|ecn|cnp'</code></pre>
+
+    <h3>23.4 阶段 A 通过标准</h3>
+    <table>
+      <thead><tr><th>检查项</th><th>通过标准</th></tr></thead>
+      <tbody>
+        <tr><td>PFC 配置</td><td><code>dcb pfc show</code> 显示仅优先级 3 为 on，两台一致</td></tr>
+        <tr><td>DSCP 映射</td><td><code>dcb app show dscp-prio</code> 显示 26:3；信任模式切到 DSCP（以驱动行为为准）</td></tr>
+        <tr><td>优先级计数</td><td>测试后 prio3 的发送 / 接收字节数增长，其他优先级基本不变（计数器名以 <code>ethtool -S</code> 实际输出为准）</td></tr>
+        <tr><td>数据面无回归</td><td>带宽仍接近 24.5 Gb/s（与第 17 节基线相比不明显下降）</td></tr>
+        <tr><td>无拥塞信号</td><td>pause 计数为 0；ECN 标记计数为 0（直连无拥塞，预期为零）</td></tr>
+      </tbody>
+    </table>
+    <p>任何一项不满足，先回滚（23.6），再分析原因。</p>
+
+    <h3>23.5 阶段 B：需要交换机，测拥塞行为（待准备）</h3>
+    <ul>
+      <li><strong>拓扑：</strong>至少 3 台主机接到同一台支持 PFC 与 ECN 的 25G 交换机，ubuntu1 和第三台同时向 ubuntu2 发送，形成 incast 拥塞。</li>
+      <li><strong>交换机配置：</strong>优先级 3 开 PFC；ECN 阈值设在队列 3；两端 DSCP 映射与交换机一致。</li>
+      <li><strong>期望现象：</strong>incast 时交换机打 CE 标记；ubuntu2（NP）发 CNP；ubuntu1（RP）降速，带宽在两条流之间分摊；pause 计数在无 ECN 对照时增长。</li>
+      <li><strong>计数器（路径待确认）：</strong>NP 侧 <code>np_ecn_marked_roce_packets</code>、<code>np_cnp_sent</code>；RP 侧 <code>rp_cnp_handled</code>；sysfs 下 <code>hw_counters</code> 的位置在测试时用 <code>find /sys/class/infiniband/rocep3s0 -name 'np_*'</code> 确认。</li>
+    </ul>
+    <div class="info-box">没有交换机之前，阶段 B 不做；手册只保留阶段 A 的结论，不写“PFC/ECN 已验证”。</div>
+
+    <h3>23.6 回滚</h3>
+    <pre><code>sudo dcb app del dev ens64np0 dscp-prio 26:3
+sudo dcb pfc set dev ens64np0 prio-pfc all:off
+echo 0 | sudo tee /sys/class/net/ens64np0/ecn/roce_np/enable/3
+echo 0 | sudo tee /sys/class/net/ens64np0/ecn/roce_rp/enable/3
+sudo dcb pfc show dev ens64np0</code></pre>
+  </div>
+</section>
+
+<section class="section" id="appendix-doca">
+  <div class="section-header">附录 A. 误装 DOCA 22.04 仓库后的修复（仅在出现下列症状时使用）</div>
+  <div class="section-content">
+    <div class="info-box warning">适用范围：只适用于曾把 NVIDIA DOCA 22.04 的 apt 仓库加进 Ubuntu 26.04，并装上了 <code>2410mlnx54</code> 版本 rdma-core / libibverbs 的机器。按主线第 6–8 节全新安装的 VM 不会出现这种情况，<strong>不需要执行本附录</strong>。</div>
+    <h3>A.1 症状</h3>
+    <ul>
+      <li><code>apt-cache madison rdma-core</code> 出现 <code>linux.mellanox.com</code> 来源</li>
+      <li><code>dpkg -l | grep 2410mlnx</code> 有输出</li>
+      <li><code>ib_write_bw</code> 报 <code>libhns.so.1: cannot open shared object file</code></li>
+      <li><code>apt install</code> 指定 26.04 版本时提示 already newest，不降级</li>
+      <li>降级时提示 <code>libibnetdisc5</code> 找不到或依赖冲突</li>
+    </ul>
+    <h3>A.2 原因</h3>
+    <p>DOCA 22.04 仓库提供的 rdma-core / libibverbs 版本号为 <code>2410mlnx54</code>。与 26.04 的 perftest 混用时，perftest 找不到 <code>libhns</code> 等库，报 <code>libhns.so.1</code> 错误。</p>
+    <p><strong>版本号的坑：</strong><code>2410</code> 的数字比 Ubuntu 的 <code>61.0</code> 大，dpkg 认为前者更新，所以 <code>apt install</code> 不会自动换回去，必须显式指定版本号并加 <code>--allow-downgrades</code>。实际上是把 22.04 的包换成 26.04 自带的包，这里的“降”只是 dpkg 的说法。</p>
+    <h3>A.3 清理 DOCA 软件源（两台都做）</h3>
+    <pre><code>ls /etc/apt/sources.list.d/
+sudo rm -f /etc/apt/sources.list.d/doca.list /etc/apt/trusted.gpg.d/GPG-KEY-Mellanox.gpg
+sudo apt-get update
+apt-cache madison rdma-core libibverbs1     # 不应再出现 linux.mellanox.com</code></pre>
+    <p>删除源只影响以后的 <code>apt install / upgrade</code>，不会卸载已装的包。</p>
+    <h3>A.4 替换为 26.04 官方版本（两台都做）</h3>
+    <pre><code># 1) 只看：列出 mlnx 包及其 Ubuntu 候选版本
+PKGS=$(dpkg -l | awk '/2410mlnx/{print $2}' | cut -d: -f1 | sort -u)
+for p in $PKGS; do
+  v=$(apt-cache madison "$p" | awk -F'|' '/archive.ubuntu.com/{gsub(/ /,"",$2); print $2; exit}')
+  echo "$p=$v"
+done
+
+# 2) 安装 Ubuntu 版本（实测 61.0-2ubuntu3）
+sudo apt-get install -y --allow-downgrades \
+    rdma-core=61.0-2ubuntu3 libibverbs1=61.0-2ubuntu3 \
+    ibverbs-providers=61.0-2ubuntu3 ibverbs-utils=61.0-2ubuntu3 \
+    libibmad5=61.0-2ubuntu3 libibumad3=61.0-2ubuntu3 \
+    rdmacm-utils=61.0-2ubuntu3 libibnetdisc5t64=61.0-2ubuntu3 \
+    infiniband-diags=61.0-2ubuntu3
+
+# 3) 26.04 的 infiniband-diags 依赖 libibnetdisc5t64，旧的 libibnetdisc5 可以清理
+sudo apt-get purge -y libibnetdisc5
+
+# 4) 验证
+dpkg -l | grep mlnx || echo "no mlnx left"
+ldd "$(command -v ib_write_bw)" | grep -i 'not found' || echo OK</code></pre>
+    <h3>A.5 验证</h3>
+    <pre><code>apt-cache policy rdma-core libibverbs1 perftest
+dpkg -l | grep -E 'rdma-core|libibverbs1|perftest'</code></pre>
+    <h3>A.6 libhns 报错的排查（原 21.1 节）</h3>
+    <pre><code>which -a ib_write_bw
+dpkg -S "$(command -v ib_write_bw)"
+apt-cache policy perftest
+dpkg -l | grep -E 'mlnx|rdma-core|libibverbs|perftest'
+ldd "$(command -v ib_write_bw)" | grep -i 'not found'</code></pre>
+    <p>实测根因：<code>perftest 25.01.0</code>（26.04）装在 <code>rdma-core / libibverbs1 2410mlnx54</code>（22.04 DOCA 仓库）上，<code>ldd</code> 显示 <code>libhns.so.1 => not found</code>。按本附录 A.4 把底层库替换为 61.0 即可解决。</p>
+  </div>
+</section>
+
+  </div>
+  <div class="footer">Cisco 内部实验手册 v2.0 · 2026-11-23 · Ubuntu 26.04.1 · 含双 PF 直通判定测试 · 对齐 AIDC 第 3 章上篇</div>
+</div>
+<script>
+const links=[...document.querySelectorAll('.nav-item')];
+const io=new IntersectionObserver(es=>es.forEach(e=>{
+  if(e.isIntersecting) links.forEach(a=>a.classList.toggle('active', a.getAttribute('href')==='#'+e.target.id));
+}),{rootMargin:'-20% 0px -70% 0px'});
+document.querySelectorAll('.section').forEach(s=>io.observe(s));
+</script>
+</body>
+</html>

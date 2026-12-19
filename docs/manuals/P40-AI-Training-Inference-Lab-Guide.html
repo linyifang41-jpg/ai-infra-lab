@@ -1,0 +1,1967 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>P40 双虚机 AI 训练与推理学习手册（Ubuntu 24.04）</title>
+<style>
+:root {
+  --cisco-blue:#3070E7; --cisco-dark-blue:#0F1729; --cisco-light-blue:#3B82F6;
+  --cisco-green:#22C55E; --cisco-yellow:#F59E0B; --cisco-orange:#FF9000;
+  --cisco-red:#EF4444; --cisco-teal:#16BDEB;
+  --cisco-gray:#64748B; --cisco-light-gray:#F8FAFC;
+  --cisco-navy:#07182D; --cisco-secondary:#94A3B8; --nav-width:280px;
+}
+* { box-sizing:border-box; }
+body { margin:0; background:var(--cisco-light-gray); color:var(--cisco-gray);
+  font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif;
+  font-size:14px; line-height:1.6; }
+.nav-sidebar { position:fixed; top:0; left:0; bottom:0; width:var(--nav-width); overflow-y:auto;
+  background:linear-gradient(180deg,var(--cisco-dark-blue),var(--cisco-navy)); color:#fff; padding:0 0 30px; }
+.nav-logo { padding:24px 20px 16px; border-bottom:1px solid rgba(255,255,255,.08); }
+.nav-logo h2 { margin:0; font-size:16px; font-weight:500; color:#fff; }
+.nav-logo .subtitle { display:block; color:var(--cisco-secondary); font-size:12px; margin-top:4px; }
+.version-badge { display:inline-block; margin-top:10px; padding:2px 10px; border-radius:999px;
+  background:var(--cisco-green); color:#07182D; font-size:11px; font-weight:600; }
+.nav-section-title { padding:18px 20px 6px; font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--cisco-teal); }
+.nav-item { display:block; padding:7px 20px 7px 20px; color:#cbd5e1; text-decoration:none; font-size:13px;
+  border-left:3px solid transparent; transition:all .2s; }
+.nav-item:hover { background:rgba(48,112,231,.18); color:#fff; border-left-color:var(--cisco-blue); }
+.main-content { margin-left:var(--nav-width); }
+.header { background:linear-gradient(135deg,var(--cisco-navy),var(--cisco-dark-blue)); color:#fff; padding:36px 48px 28px; }
+.header h1 { margin:0 0 6px; font-size:28px; font-weight:300; }
+.header p { margin:0; color:var(--cisco-secondary); }
+.header .meta { margin-top:12px; font-size:12px; color:var(--cisco-secondary); }
+.container { max-width:1200px; margin:0 auto; padding:30px; }
+.section { background:#fff; border-radius:12px; box-shadow:0 1px 3px rgba(15,23,41,.08); margin-bottom:26px; scroll-margin-top:20px; overflow:hidden; }
+.section-header { background:var(--cisco-dark-blue); color:#fff; padding:14px 24px; font-size:18px; font-weight:500; }
+.section-content { padding:22px 26px 26px; }
+.section-content h3 { font-size:16px; color:var(--cisco-dark-blue); margin:22px 0 8px; }
+.section-content h3:first-child { margin-top:0; }
+.section-content h4 { font-size:14px; color:var(--cisco-dark-blue); margin:16px 0 6px; }
+.section-content p { margin:8px 0; }
+.section-content ol, .section-content ul { padding-left:22px; }
+.section-content li { margin:4px 0; }
+code { font-family:'SF Mono',Menlo,Consolas,monospace; font-size:12.5px; background:var(--cisco-light-gray);
+  padding:1px 5px; border-radius:4px; color:var(--cisco-dark-blue); border:1px solid #e2e8f0; }
+pre { background:var(--cisco-navy); color:#e2e8f0; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:12.5px; line-height:1.5; }
+pre code { background:none; border:none; color:inherit; padding:0; }
+table { width:100%; border-collapse:collapse; margin:12px 0; font-size:13px; }
+th { background:var(--cisco-dark-blue); color:#fff; text-align:left; padding:8px 10px; font-weight:500; }
+td { padding:8px 10px; border-bottom:1px solid #e2e8f0; vertical-align:top; }
+tr:nth-child(even) td { background:#f8fafc; }
+.info-box { border-left:4px solid var(--cisco-blue); background:#eef4fd; padding:12px 16px; border-radius:6px; margin:14px 0; color:var(--cisco-dark-blue); }
+.info-box.warning { border-left-color:var(--cisco-yellow); background:#fef7e6; }
+.info-box.success { border-left-color:var(--cisco-green); background:#ecfdf3; }
+.info-box.error { border-left-color:var(--cisco-red); background:#fdecec; }
+.badge { display:inline-block; padding:1px 8px; border-radius:999px; font-size:11px; font-weight:600; }
+.badge-ok { background:#dcfce7; color:#166534; }
+.badge-todo { background:#fef3c7; color:#92400e; }
+.badge-risk { background:#fee2e2; color:#991b1b; }
+.badge-opt { background:#e0e7ff; color:#3730a3; }
+.footer { text-align:center; color:var(--cisco-secondary); font-size:12px; padding:20px 0 40px; }
+@media (max-width:900px) { .nav-sidebar { display:none; } .main-content { margin-left:0; } .header { padding:24px; } }
+</style>
+</head>
+<body>
+<nav class="nav-sidebar">
+  <div class="nav-logo">
+    <h2>P40 AI 训练与推理学习手册</h2>
+    <span class="subtitle">两台虚机 · P40-12Q · RoCE · Ubuntu 24.04</span>
+    <span class="version-badge">v0.4 进行中</span>
+  </div>
+  <div class="nav-section-title">概述</div>
+  <a class="nav-item" href="#overview">目标与约束</a>
+  <a class="nav-item" href="#roadmap">阶段总览</a>
+  <div class="nav-section-title">阶段</div>
+  <a class="nav-item" href="#s0">阶段 0：打底</a>
+  <a class="nav-item" href="#s0b">阶段 0 补充：调整 vCPU</a>
+  <a class="nav-item" href="#s1">阶段 1：单卡训练</a>
+  <a class="nav-item" href="#s2">阶段 2：单卡推理</a>
+  <a class="nav-item" href="#s3">阶段 3：双节点 DDP</a>
+  <a class="nav-item" href="#s4">阶段 4：分布式推理</a>
+  <a class="nav-item" href="#s5">阶段 5：平台化（选做）</a>
+  <div class="nav-section-title">知识</div>
+  <a class="nav-item" href="#kb">基本概念（科普问答）</a>
+  <div class="nav-section-title">附录</div>
+  <a class="nav-item" href="#appx-mon">监控命令速查</a>
+  <a class="nav-item" href="#appx-log">实测记录表</a>
+  <a class="nav-item" href="#appx-risk">风险与注意事项</a>
+  <a class="nav-item" href="#appx-day">2026-12-09 实验日志</a>
+  <a class="nav-item" href="#appx-day2">2026-12-10 实验日志</a>
+  <a class="nav-item" href="#appx-day3">2026-12-11 实验日志</a>
+  <a class="nav-item" href="#appx-day4">2026-12-12 学习记录</a>
+</nav>
+
+<div class="main-content">
+<header class="header">
+  <h1>P40 双虚机 AI 训练与推理学习手册</h1>
+  <p>在 P40-12Q + RoCE 的双虚机环境上，学习单卡训练、推理、双节点分布式训练和分布式推理</p>
+  <div class="meta">v0.4 · 2026-12-12 · 接 <code>P40-vGPU-RoCE-Ubuntu2404-Manual.html</code>（T1 到 T9 已通过）· 学习用途，不追求性能</div>
+</header>
+
+<div class="container">
+
+<section class="section" id="overview">
+  <div class="section-header">目标与约束</div>
+  <div class="section-content">
+    <div class="info-box warning"><strong>进度（2026-12-11）：</strong>阶段 0 已在两台虚机上完成；阶段 1 基本完成（ResNet-18、ResNet-50、AMP、batch size 扫描、nanoGPT 训练和生成都有实测，只剩 ubuntu1 上的 batch 扫描没做）；阶段 2 在 ubuntu2 上完成 2.1 到 2.3（编译、模型、GPU 与 CPU 测速），2.4 和 2.5 待做。阶段 3 之后的命令还没有实测，里面凡是我没有核实的假设，都标了「待验证」。每一步都有通过标准，跑完把结果填进附录的记录表；某一步和预期不一致，先停下来看原因，不要硬往下走。</div>
+
+    <h3>环境（来自实验手册，已实测）</h3>
+    <table>
+      <thead><tr><th>项目</th><th>ubuntu1</th><th>ubuntu2</th></tr></thead>
+      <tbody>
+        <tr><td>管理网（ens34）</td><td><code>192.168.50.89</code></td><td><code>192.168.50.68</code></td></tr>
+        <tr><td>数据网（RoCE）</td><td><code>ens64np0</code> · <code>192.168.20.11</code></td><td><code>ens64np1</code> · <code>192.168.20.12</code></td></tr>
+        <tr><td>RDMA 设备</td><td><code>mlx5_0</code>，GID 3，MTU 9000</td><td><code>mlx5_0</code>，GID 3，MTU 9000</td></tr>
+        <tr><td>GPU</td><td>GRID P40-12Q，12288 MiB，sm_61，PCI 03:01.0</td><td>同左</td></tr>
+        <tr><td>驱动 / CUDA</td><td>guest 535.261.03（CUDA 12.2 上限）；系统装了精简 CUDA 12.9（nvcc、cudart-dev、nvml-dev、cccl）</td><td>同左</td></tr>
+        <tr><td>系统资源</td><td>4 vCPU，16 GB 内存，根分区 47 GB（2026-12-09 已扩容）</td><td>同左</td></tr>
+        <tr><td>免密 SSH</td><td>ubuntu1 → ubuntu2 已配置</td><td>—</td></tr>
+        <tr><td>已有基线</td><td><code>ib_write_bw</code> 24.46 Gb/s；NCCL <code>all_reduce_perf</code> 128 MB busbw 约 1.7 GB/s</td><td>同左</td></tr>
+      </tbody>
+    </table>
+
+    <h3>必须记住的硬约束</h3>
+    <ul>
+      <li><strong>P40 是 Pascal（sm_61）</strong>：没有 Tensor Core，不支持 bf16。FP16 的专用指令速率很低，但 0.5 的实测里 FP16 矩阵乘并不比 FP32 慢（见 0.5）。训练默认用 FP32，混合精度是否有收益，阶段 1.3 实测验证。</li>
+      <li><strong>vLLM、SGLang 在 P40 上不能用</strong>：vLLM 要求计算能力 7.5 以上，SGLang 要求 sm80 以上。推理用 llama.cpp。</li>
+      <li><strong>12 GB 显存</strong>：训练要控制 batch size；推理 7B/8B 的 Q4 量化模型能装下，13B Q4 紧张，更大的模型要拆到两台。</li>
+      <li><strong>没有 GPUDirect RDMA</strong>：vGPU 限制，NCCL 数据要先经过主机内存。</li>
+      <li><strong>许可租期 24 小时</strong>：<code>nvidia-gridd</code> 自动续期，DLS（192.168.50.169）必须开着；评估许可到 2027-02-22。开机顺序先 dls 后两台 Linux（见实验手册 8.3）。</li>
+      <li><strong>不要升级内核</strong>：固定在 GA 6.8.0-151，nvidia 和 DOCA 的 DKMS 模块都是针对它编译的。不要随手 <code>apt full-upgrade</code>。</li>
+    </ul>
+  </div>
+</section>
+
+<section class="section" id="roadmap">
+  <div class="section-header">阶段总览</div>
+  <div class="section-content">
+    <table>
+      <thead><tr><th>阶段</th><th>做什么</th><th>学到什么</th><th>产出</th><th>状态</th></tr></thead>
+      <tbody>
+        <tr><td>0 打底</td><td>扩根分区、装 Python 和 PyTorch、确认 P40 能被 PyTorch 使用</td><td>显存、FP32 与 FP16 在 P40 上的真实算力</td><td>矩阵乘 TFLOPS 基线</td><td><span class="badge badge-ok">已完成</span></td></tr>
+        <tr><td>1 单卡训练</td><td>CIFAR-10 上训练 ResNet-18；用 nanoGPT 训练小 GPT</td><td>显存预算、数据加载瓶颈、混合精度的效果</td><td>每台的 img/s 与 iter/s 基线</td><td><span class="badge badge-ok">基本完成</span></td></tr>
+        <tr><td>2 单卡推理</td><td>编译 llama.cpp，跑 7B/8B 量化模型，起 OpenAI 兼容服务</td><td>量化、KV cache、预填充与生成速度</td><td>tokens/s 基线，HTTP API</td><td><span class="badge badge-todo">进行中（2.1 到 2.3 完成）</span></td></tr>
+        <tr><td>3 双节点 DDP</td><td>两台各一块 GPU，用 NCCL over RoCE 做数据并行训练，对比 TCP 和 Gloo</td><td>梯度同步、通信占比、RoCE 的价值</td><td>扩展效率、RoCE 与 TCP 对比</td><td><span class="badge badge-todo">待做</span></td></tr>
+        <tr><td>4 分布式推理</td><td>llama.cpp RPC，把单卡放不下的模型拆到两台</td><td>层并行、网络对推理的影响</td><td>拆分前后的 tokens/s</td><td><span class="badge badge-opt">选做</span></td></tr>
+        <tr><td>5 平台化</td><td>K8s、GPU 调度、监控</td><td>GPU 平台的运维面</td><td>另行规划</td><td><span class="badge badge-opt">选做</span></td></tr>
+      </tbody>
+    </table>
+    <p>建议顺序：0 → 1 → 2 → 3，前四步完成后，训练、推理、分布式通信这三条线都走通。阶段 4 和 5 看兴趣和时间。</p>
+  </div>
+</section>
+
+<section class="section" id="s0">
+  <div class="section-header">阶段 0：打底</div>
+  <div class="section-content">
+    <p>两台虚机都要做。命令相同，ubuntu1 和 ubuntu2 各执行一遍。</p>
+
+    <h3>0.1 扩根分区（必做）</h3>
+    <p>现在根分区只有 23 GB，PyTorch、模型和数据集装不下。Ubuntu 安装器默认只用了 LVM 卷组的一半空间，通常可以直接扩，不用动 ESXi。</p>
+    <pre><code>df -h /
+sudo vgs
+sudo lvs</code></pre>
+    <p>看 <code>vgs</code> 的 <code>VFree</code> 一列。如果有十几 GB 以上的空闲：</p>
+    <pre><code>sudo lvextend -r -l +100%FREE /dev/ubuntu-vg/ubuntu-lv
+df -h /</code></pre>
+    <p><code>-r</code> 会同时把文件系统扩上去。<strong>通过标准：</strong><code>df -h /</code> 显示总容量接近 47 GB。</p>
+    <div class="info-box success"><strong>实测（2026-12-09）：</strong>ubuntu1 的 <code>vgs</code> 显示 <code>VSize</code> 约 46.95 GB，<code>VFree</code> 23.47 GB，确认只用了一半；<code>lvextend</code> 之后 <code>df -h /</code> 为 47G，可用约 31G（ubuntu1）和 32G（ubuntu2）。</div>
+
+    <h4>命令解读</h4>
+    <p>先理解 LVM 的三层结构：<strong>PV</strong>（物理卷，磁盘上的一个分区）→ <strong>VG</strong>（卷组，把一个或多个 PV 汇成空间池）→ <strong>LV</strong>（逻辑卷，从 VG 里划出一块，像普通分区一样格式化和挂载）。Ubuntu 安装器建了一个占满磁盘的 VG，但只划了一半给根分区的 LV，剩下的留在 VG 里没用，所以扩容不需要碰 ESXi。</p>
+    <table>
+      <thead><tr><th>命令</th><th>作用</th><th>怎么看输出</th></tr></thead>
+      <tbody>
+        <tr><td><code>df -h /</code></td><td><code>df</code> 显示文件系统的用量；<code>-h</code> 用 GB、MB 这类易读单位；<code>/</code> 只看根分区</td><td><code>Filesystem</code> 列是 <code>/dev/mapper/ubuntu--vg-ubuntu--lv</code>，说明根分区在 LVM 逻辑卷上（<code>mapper</code> 路径里，名字中的短横线会写成两个）。<code>Size</code> 23G 是现在的容量</td></tr>
+        <tr><td><code>sudo vgs</code></td><td>列出卷组（Volume Group）的概况</td><td><code>#PV</code> 是物理卷数量，<code>VSize</code> 是卷组总大小，<code>VFree</code> 是还没分配的空闲空间。<code>VFree</code> 23.47g 就是可以直接用来扩容的量</td></tr>
+        <tr><td><code>sudo lvs</code></td><td>列出逻辑卷（Logical Volume）</td><td><code>LSize</code> 是该逻辑卷的大小，这里 <code>ubuntu-lv</code> 是 23.47g，正好是卷组的一半</td></tr>
+        <tr><td><code>sudo lvextend -r -l +100%FREE /dev/ubuntu-vg/ubuntu-lv</code></td><td>扩大逻辑卷。<code>-l +100%FREE</code>：在现有大小上再加上卷组全部空闲空间（<code>+</code> 表示增加，不是设为）。<code>-r</code>（<code>--resizefs</code>）：扩完逻辑卷后顺手把里面的文件系统也扩大，不然系统看到的容量不变。最后是逻辑卷的设备路径</td><td>可以在线执行，不需要卸载或重启。路径 <code>/dev/ubuntu-vg/ubuntu-lv</code> 和 <code>df</code> 里看到的 <code>/dev/mapper/ubuntu--vg-ubuntu--lv</code> 是同一个设备的两种写法</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box"><strong>如果 <code>VFree</code> 是 0：</strong>说明卷组本身没有空闲，需要先在 ESXi 里扩大虚拟磁盘，再在虚机里扩 PV。设备名以 <code>sudo pvs</code> 为准（通常是 <code>/dev/sda3</code>）：
+<pre><code>echo 1 | sudo tee /sys/class/block/sda/device/rescan
+sudo apt install -y cloud-guest-utils
+sudo growpart /dev/sda 3
+sudo pvresize /dev/sda3
+sudo lvextend -r -l +100%FREE /dev/ubuntu-vg/ubuntu-lv</code></pre>
+    这段是通用做法，没有在你的虚机上验证过，执行前先看 <code>sudo pvs</code> 和 <code>lsblk</code>，确认分区号。</div>
+
+    <h3>0.2 内存（建议，可选）</h3>
+    <p>10 GB 内存做阶段 1 和 3 够用，阶段 2 和 4 加载大模型时偏紧。宿主机有约 448 GB 内存，可以给每台加到 16 GB。</p>
+    <ol>
+      <li>两台虚机关机，在 ESXi Host Client 里把 Memory 改成 16 GB，确认 <strong>Reserve all guest memory (All locked)</strong> 仍然勾选。</li>
+      <li>在宿主机 SSH 里确认预留值跟着变了，并且之前手动加的 vGPU 参数没有丢：
+<pre><code>grep -E 'memSize|sched.mem' /vmfs/volumes/SSD1/ubuntu1/ubuntu1.vmx
+grep -i pciPassthru1 /vmfs/volumes/SSD1/ubuntu1/ubuntu1.vmx</code></pre></li>
+      <li><strong>实测中这三行确实丢了</strong>（ubuntu1 和 ubuntu2 都是）：<code>pciPassthru1</code> 只剩 <code>fbSizeMB</code>，<code>present</code>、<code>vgpu</code>、<code>virtualDev</code> 都没了。需要用下面的追加命令补回，再 <code>reload</code> 和开机。</li>
+    </ol>
+    <p><strong>通过标准：</strong><code>sched.mem.min</code> 等于新的内存值；<code>pciPassthru1</code> 三行都在；开机后 <code>free -h</code> 显示约 16 GB，<code>nvidia-smi</code> 正常。</p>
+    <div class="info-box warning"><strong>教训：</strong>在 Host Client 里改完虚机配置保存之后，手动写进 vmx 的 vGPU 参数会丢（具体机制我没有核实，推测是 Host Client 保存时重写了 vmx，把它不认识的手动参数丢掉了）。以后每次在 Host Client 里改虚机配置，保存后立刻 <code>grep -i pciPassthru1</code> 检查一遍。</div>
+
+    <h4>补回 vGPU 参数的完整命令（在 ESXi 宿主机的 SSH 里执行）</h4>
+    <p>ubuntu1 的 Vmid 是 103，路径里是 <code>ubuntu1</code>；ubuntu2 的 Vmid 是 104，路径里是 <code>ubuntu2</code>。Vmid 忘了可以用 <code>vim-cmd vmsvc/getallvms</code> 查。</p>
+    <pre><code>vim-cmd vmsvc/power.getstate 103
+grep -i pciPassthru /vmfs/volumes/SSD1/ubuntu1/ubuntu1.vmx
+echo 'pciPassthru1.present = "TRUE"' &gt;&gt; /vmfs/volumes/SSD1/ubuntu1/ubuntu1.vmx
+echo 'pciPassthru1.vgpu = "grid_p40-12q"' &gt;&gt; /vmfs/volumes/SSD1/ubuntu1/ubuntu1.vmx
+echo 'pciPassthru1.virtualDev = "vmiop"' &gt;&gt; /vmfs/volumes/SSD1/ubuntu1/ubuntu1.vmx
+grep -i pciPassthru1 /vmfs/volumes/SSD1/ubuntu1/ubuntu1.vmx
+vim-cmd vmsvc/reload 103
+vim-cmd vmsvc/power.on 103
+nvidia-smi vgpu</code></pre>
+
+    <h4>命令解读</h4>
+    <table>
+      <thead><tr><th>命令</th><th>作用</th><th>怎么看输出</th></tr></thead>
+      <tbody>
+        <tr><td><code>vim-cmd vmsvc/power.getstate 103</code></td><td><code>vim-cmd</code> 是 ESXi 上管理虚机的命令行工具；<code>vmsvc/power.getstate</code> 查电源状态；<code>103</code> 是虚机的 Vmid</td><td>必须是 <code>Powered off</code> 才能改 vmx。虚机开着时改文件，会被 ESXi 用内存里的配置覆盖</td></tr>
+        <tr><td><code>grep -E 'memSize|sched.mem' …vmx</code></td><td>vmx 是虚机的配置文件，纯文本。<code>-E</code> 启用扩展正则，<code>|</code> 表示"或"，一次查多个关键字</td><td><code>memSize</code>：虚机内存（MB）。<code>sched.mem.min</code>：预留内存，保证有这么多物理内存。<code>sched.mem.pin = "TRUE"</code>：把内存锁定，不被换出，直通设备做 DMA 需要这个。<code>sched.mem.shares</code>：内存份额，这里是默认的 normal</td></tr>
+        <tr><td><code>grep -i pciPassthru …vmx</code></td><td><code>-i</code> 忽略大小写，列出所有直通设备的配置行</td><td><code>pciPassthru0</code> 是 ConnectX 网卡（<code>vendorId 0x15b3</code> 是 Mellanox，<code>deviceId 0x1015</code> 是 ConnectX-4 Lx，<code>id</code> 是 PCI 地址，ubuntu1 用 <code>.0</code>，ubuntu2 用 <code>.1</code>）；<code>pciPassthru1</code> 是 vGPU</td></tr>
+        <tr><td><code>echo '…' &gt;&gt; 文件</code></td><td><code>echo</code> 输出一行文字；<code>&gt;&gt;</code> 是<strong>追加</strong>到文件末尾</td><td>注意只能用 <code>&gt;&gt;</code>。写成单个 <code>&gt;</code> 会覆盖整个文件，虚机配置就全没了</td></tr>
+        <tr><td><code>pciPassthru1.present = "TRUE"</code></td><td>启用第 1 号直通设备槽位</td><td>—</td></tr>
+        <tr><td><code>pciPassthru1.vgpu = "grid_p40-12q"</code></td><td>指定 vGPU 的配置档（profile）：P40 的 12Q 档，12 GB 显存。<code>Q</code> 表示面向 RTX Virtual Workstation 的类型（支持 CUDA 计算）</td><td>可用的档名用 <code>nvidia-smi vgpu -s</code> 列出</td></tr>
+        <tr><td><code>pciPassthru1.virtualDev = "vmiop"</code></td><td>指定虚拟设备类型为 NVIDIA 的 vGPU 中介设备</td><td>少了这行，开机会报 <code>AH Failed to generate predicates</code>（之前遇到过）</td></tr>
+        <tr><td><code>pciPassthru1.fbSizeMB = "12288"</code></td><td>帧缓冲大小，ESXi 根据 profile 自动写入，不用手写</td><td>—</td></tr>
+        <tr><td><code>vim-cmd vmsvc/reload 103</code></td><td>让 ESXi 重新读取 vmx。我们是直接改的文件，没有经过 Host Client，不 reload 的话 ESXi 仍用内存里的旧配置</td><td>没有输出就是成功</td></tr>
+        <tr><td><code>vim-cmd vmsvc/power.on 103</code></td><td>开机</td><td>显示 <code>Powering on VM:</code> 即已发出</td></tr>
+        <tr><td><code>nvidia-smi vgpu</code>（在 ESXi 上）</td><td>列出宿主机上所有 vGPU 实例</td><td>每个实例一行：vGPU ID、profile 名（GRID P40-12Q）、VM ID 和 VM 名。两台都开机后应有两行</td></tr>
+      </tbody>
+    </table>
+
+    <h4>开机后在虚机里的验证命令</h4>
+    <pre><code>nvidia-smi
+nvidia-smi -q | grep -i -A3 license
+df -h /
+free -h</code></pre>
+    <table>
+      <thead><tr><th>命令</th><th>作用</th><th>怎么看输出</th></tr></thead>
+      <tbody>
+        <tr><td><code>nvidia-smi</code></td><td>显示 GPU 状态</td><td>设备名 <code>GRID P40-12Q</code>、显存 <code>12288MiB</code>、<code>Bus-Id</code> 是 <code>03:01.0</code>，驱动 535.261.03</td></tr>
+        <tr><td><code>nvidia-smi -q | grep -i -A3 license</code></td><td><code>-q</code> 输出全部详细信息；管道交给 <code>grep</code>，<code>-A3</code> 表示匹配行之后再多显示 3 行</td><td><code>License Status</code> 应为 <code>Licensed</code>，括号里是到期时间。租期 24 小时，DLS 在线时会自动续</td></tr>
+        <tr><td><code>df -h /</code> 与 <code>free -h</code></td><td>看根分区和内存</td><td>根分区约 47G，内存约 15 GiB 可用（16 GB 去掉内核占用）</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box success"><strong>实测（2026-12-09）：</strong>ubuntu1 和 ubuntu2 都已恢复 GRID P40-12Q，12288 MiB，<code>Licensed</code>。ubuntu1 到期 2026-12-10 08:36:23 GMT，ubuntu2 到期 2026-12-10 08:39:13 GMT。宿主机 <code>nvidia-smi vgpu</code> 能看到两个实例。</div>
+
+    <h3>0.3 Python 环境</h3>
+    <pre><code>sudo apt install -y python3-venv python3-pip
+mkdir -p ~/lab ~/models ~/data
+python3 -m venv ~/venv
+source ~/venv/bin/activate
+pip install -U pip</code></pre>
+    <p>以后每次开新终端，先执行 <code>source ~/venv/bin/activate</code>。想自动激活，可以把这一行追加到 <code>~/.bashrc</code>。</p>
+
+    <h4>命令解读</h4>
+    <table>
+      <thead><tr><th>命令</th><th>作用</th></tr></thead>
+      <tbody>
+        <tr><td><code>sudo apt install -y python3-venv python3-pip</code></td><td>Ubuntu 24.04 自带 Python 3.12，但创建虚拟环境用的 <code>venv</code> 模块（依赖 <code>ensurepip</code>）被拆成独立的包 <code>python3-venv</code>；不装它，<code>python3 -m venv</code> 会失败。<code>python3-pip</code> 提供系统的 pip。<code>-y</code> 自动回答"是"</td></tr>
+        <tr><td><code>mkdir -p ~/lab ~/models ~/data</code></td><td>建三个目录：<code>lab</code> 放脚本，<code>models</code> 放模型文件，<code>data</code> 放数据集。<code>-p</code> 表示目录已存在时不报错；<code>~</code> 是你的家目录 <code>/home/lintao</code></td></tr>
+        <tr><td><code>python3 -m venv ~/venv</code></td><td>创建<strong>虚拟环境</strong>：一个独立的 Python 目录，之后装的包都放在里面，不污染系统 Python。Ubuntu 24.04 默认禁止用 pip 直接往系统 Python 里装包（PEP 668，报 <code>externally-managed-environment</code>），所以必须用虚拟环境</td></tr>
+        <tr><td><code>source ~/venv/bin/activate</code></td><td>激活虚拟环境：修改当前终端的 <code>PATH</code>，让 <code>python</code> 和 <code>pip</code> 指向 venv 里的版本。成功后提示符前面会出现 <code>(venv)</code>。每个新终端都要执行一次</td></tr>
+        <tr><td><code>pip install -U pip</code></td><td>升级 venv 里的 pip 本身（<code>-U</code> 即 <code>--upgrade</code>）。必须在激活之后执行，否则会装到系统里</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box error"><strong>实测故障（ubuntu2）：</strong>报错 <code>Failing command: /home/lintao/venv/bin/python3</code>、<code>venv/bin/activate: No such file or directory</code>、<code>Command 'pip' not found</code>。这是 <code>python3-venv</code> 没有装上（<code>apt install</code> 没执行成功或被跳过）时的典型表现：<code>python3 -m venv</code> 创建失败，留下一个不完整的 <code>~/venv</code>，所以 <code>activate</code> 不存在，后面的 <code>pip</code> 也找不到。处理方法：
+<pre><code>sudo apt update
+sudo apt install -y python3-venv python3-pip
+rm -rf ~/venv
+python3 -m venv ~/venv
+source ~/venv/bin/activate
+pip install -U pip</code></pre>
+    其中 <code>rm -rf ~/venv</code> 先删掉那个不完整的目录，再重建。<br>如果 <code>apt install</code> 报 <code>404 Not Found</code>，说明本机的软件索引和镜像不同步（我在 ubuntu2 上遇到过：<code>libexpat1-dev</code> 的旧版本已从镜像删除）。先执行 <code>sudo apt update</code> 刷新索引再装，通常就能解决。确认标准：<code>ls ~/venv/bin/activate</code> 存在，激活后提示符前有 <code>(venv)</code>，<code>which pip</code> 指向 <code>~/venv/bin/pip</code>。</div>
+
+    <h3>0.4 安装 PyTorch，并确认它支持 P40</h3>
+    <p>这是整个阶段 0 里风险最大的一步：<strong>新版 PyTorch 的预编译包可能已经不包含 Pascal（sm_61）的 GPU 代码</strong>。如果不包含，程序会报 <code>no kernel image is available for execution on the device</code>。所以装完必须验证 <code>sm_61</code> 在架构列表里。</p>
+    <pre><code>source ~/venv/bin/activate
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126</code></pre>
+    <div class="info-box warning"><strong>待验证：</strong>上面的 <code>cu126</code> 索引是否仍然存在，以及对应版本是否保留 sm_61，我没有核实。可用的 CUDA 版本以 <a href="https://pytorch.org/get-started/locally/">https://pytorch.org/get-started/locally/</a> 为准。包很大（约 2.5 到 3 GB，含 CUDA 库），要先完成 0.1 的扩容。PyTorch 自带 CUDA 运行库，不依赖系统里那套精简 CUDA 12.9，也不会改动 guest 驱动。</div>
+    <p>写一个验证脚本：</p>
+    <pre><code>cat &gt; ~/lab/check_torch.py &lt;&lt;'EOF'
+import torch
+print("torch", torch.__version__, "cuda", torch.version.cuda)
+print("available:", torch.cuda.is_available())
+print("device:", torch.cuda.get_device_name(0), torch.cuda.get_device_capability(0))
+print("arch list:", torch.cuda.get_arch_list())
+print("nccl:", torch.cuda.nccl.version())
+x = torch.randn(4096, 4096, device="cuda")
+y = x @ x
+torch.cuda.synchronize()
+print("matmul ok:", tuple(y.shape))
+EOF
+python ~/lab/check_torch.py</code></pre>
+    <p><strong>通过标准：</strong></p>
+    <ul>
+      <li><code>available: True</code>，设备名是 <code>GRID P40-12Q</code>，能力是 <code>(6, 1)</code>。</li>
+      <li><code>arch list</code> 里有 <code>sm_61</code>，或者有 <code>sm_60</code>（同为 Pascal 大版本，sm_60 的代码可以在 sm_61 上运行，CUDA 二进制兼容规则）。以最后的 <code>matmul ok</code> 为准：能算出结果才说明可用。</li>
+      <li><code>matmul ok</code> 正常输出，没有 kernel image 报错。</li>
+    </ul>
+    <div class="info-box error"><strong>如果 <code>arch list</code> 里连 <code>sm_60</code> 都没有，或者 <code>matmul</code> 报 <code>no kernel image</code>：</strong>卸载后换一个更老的版本。例如：
+<pre><code>pip uninstall -y torch torchvision
+pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cu124</code></pre>
+    这组版本号是我印象中仍包含 Pascal 的，同样没有核实，装完要重新跑验证脚本。国内网络访问 <code>download.pytorch.org</code> 很慢时，可以先在 Mac 上下载 wheel，再 <code>scp</code> 到虚机安装。</div>
+    <p>脚本里打印的 <code>nccl</code> 是 <strong>PyTorch 自带的 NCCL 版本</strong>，和系统里 apt 装的 2.32.7（nccl-tests 在用）是两套，阶段 3 要用到这个区别。</p>
+
+    <div class="info-box success"><strong>实测（ubuntu1，2026-12-09）：</strong>
+<pre><code>torch 2.14.1+cu126 cuda 12.6
+available: True
+device: GRID P40-12Q (6, 1)
+arch list: ['sm_50', 'sm_60', 'sm_70', 'sm_75', 'sm_80', 'sm_86', 'sm_90']
+nccl: (2, 29, 3)
+matmul ok: (4096, 4096)</code></pre>
+    <code>arch list</code> 里没有 <code>sm_61</code>，但有 <code>sm_60</code>。CUDA 的二进制兼容规则是：同一大版本里，为较低小版本编译的代码可以在较高小版本的卡上运行，所以 <code>sm_60</code> 的代码能在 <code>sm_61</code> 的 P40 上跑。<code>matmul ok</code> 说明它真的在卡上算出了结果。PyTorch 自带的 NCCL 是 2.29.3，不是系统里的 2.32.7。</div>
+
+    <h4>命令解读</h4>
+    <table>
+      <thead><tr><th>命令 / 代码</th><th>作用</th></tr></thead>
+      <tbody>
+        <tr><td><code>pip install torch torchvision --index-url https://download.pytorch.org/whl/cu126</code></td><td>安装 PyTorch 和配套的图像库 torchvision。<code>--index-url</code> 指定从 PyTorch 官方的 CUDA 12.6 构建索引下载，而不是默认的 PyPI。wheel 里自带 CUDA 运行库（cuBLAS、cuDNN、NCCL 等，作为 <code>nvidia-*</code> 依赖包），所以不依赖系统里那套精简 CUDA 12.9</td></tr>
+        <tr><td><code>cat &gt; ~/lab/check_torch.py &lt;&lt;'EOF' … EOF</code></td><td>用 here-document 把 <code>EOF</code> 之间的内容写入文件。<code>&gt;</code> 是写入（覆盖），<code>&lt;&lt;'EOF'</code> 里的引号让 shell 不展开里面的 <code>$</code> 之类的符号</td></tr>
+        <tr><td><code>torch.__version__</code> / <code>torch.version.cuda</code></td><td>PyTorch 版本和它编译时用的 CUDA 版本。<code>+cu126</code> 后缀表示 CUDA 12.6 构建</td></tr>
+        <tr><td><code>torch.cuda.is_available()</code></td><td>PyTorch 能否使用 GPU。<code>False</code> 通常是驱动问题或许可问题</td></tr>
+        <tr><td><code>get_device_name(0)</code> / <code>get_device_capability(0)</code></td><td>第 0 块 GPU 的名字和计算能力。<code>(6, 1)</code> 就是 sm_61，Pascal 架构</td></tr>
+        <tr><td><code>torch.cuda.get_arch_list()</code></td><td>这份 PyTorch 里<strong>预编译了哪些 GPU 架构的代码</strong>。如果没有你的卡可用的架构，就会报 <code>no kernel image</code></td></tr>
+        <tr><td><code>torch.cuda.nccl.version()</code></td><td>PyTorch 自带的 NCCL 版本</td></tr>
+        <tr><td><code>x @ x</code> + <code>torch.cuda.synchronize()</code></td><td>在 GPU 上做 4096×4096 的矩阵乘。GPU 的操作是<strong>异步</strong>的，命令提交后立刻返回，<code>synchronize()</code> 会等它真正算完，这样出错才会在这里暴露，不会被延后</td></tr>
+      </tbody>
+    </table>
+
+    <h4>进一步验证：卷积、反向传播、FP16、cuDNN</h4>
+    <p>矩阵乘只验证了 cuBLAS。训练还会用到 cuDNN 的卷积和反向传播，再写一个脚本检查：</p>
+    <pre><code>cat &gt; ~/lab/check_kernels.py &lt;&lt;'EOF'
+import torch
+import torch.nn as nn
+
+x = torch.randn(64, 3, 32, 32, device="cuda")
+conv = nn.Conv2d(3, 16, 3, padding=1).cuda()
+y = conv(x)
+y.sum().backward()
+torch.cuda.synchronize()
+print("conv + backward ok", tuple(y.shape))
+
+a = torch.randn(2048, 2048, device="cuda", dtype=torch.float16)
+print("fp16 matmul ok", (a @ a).dtype)
+
+print("cudnn available:", torch.backends.cudnn.is_available(), "version:", torch.backends.cudnn.version())
+EOF
+python ~/lab/check_kernels.py</code></pre>
+    <table>
+      <thead><tr><th>代码</th><th>作用</th></tr></thead>
+      <tbody>
+        <tr><td><code>nn.Conv2d(3, 16, 3, padding=1)</code></td><td>一个卷积层：3 个输入通道（RGB），16 个输出通道，3×3 卷积核。输入是 64 张 32×32 的随机图片，和 CIFAR-10 的尺寸一致</td></tr>
+        <tr><td><code>y.sum().backward()</code></td><td>把输出求和后做反向传播，会触发卷积的反向内核（梯度计算），训练必需</td></tr>
+        <tr><td><code>dtype=torch.float16</code> 的矩阵乘</td><td>确认 FP16 的内核可用（混合精度实验要用）</td></tr>
+        <tr><td><code>torch.backends.cudnn.version()</code></td><td>cuDNN 版本，<code>91002</code> 表示 9.10.2</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box success"><strong>实测（ubuntu1）：</strong><code>conv + backward ok (64, 16, 32, 32)</code>，<code>fp16 matmul ok torch.float16</code>，<code>cudnn available: True version: 91002</code>。</div>
+
+    <h3>0.5 算力基线：FP32 和 FP16</h3>
+    <p>这一步测量 P40 的 FP32 和 FP16 矩阵乘算力，作为后面训练和推理的参考。</p>
+    <pre><code>cat &gt; ~/lab/bench_matmul.py &lt;&lt;'EOF'
+import time
+import torch
+
+dev = "cuda"
+print(torch.cuda.get_device_name(0), "mem GB:", round(torch.cuda.get_device_properties(0).total_memory / 1e9, 1))
+
+def bench(dtype, n=4096, iters=20):
+    a = torch.randn(n, n, device=dev, dtype=dtype)
+    b = torch.randn(n, n, device=dev, dtype=dtype)
+    for _ in range(3):
+        a @ b
+    torch.cuda.synchronize()
+    t = time.time()
+    for _ in range(iters):
+        a @ b
+    torch.cuda.synchronize()
+    dt = (time.time() - t) / iters
+    tflops = 2 * n ** 3 / dt / 1e12
+    print(f"{str(dtype):16s} n={n}  {dt * 1000:.1f} ms/iter  {tflops:.2f} TFLOPS")
+
+bench(torch.float32)
+bench(torch.float16)
+EOF
+python ~/lab/bench_matmul.py</code></pre>
+    <p><strong>预期（以实测为准）：</strong>FP32 应该有几 TFLOPS（P40 的理论峰值约 12 TFLOPS，实际会低一些，vGPU 时间片也会有影响）；我原先预计 FP16 会明显变慢，但 ubuntu1 实测是 FP32 8.83 TFLOPS、FP16 10.06 TFLOPS，FP16 并没有明显吃亏。P40 的 FP16 指令本身速率很低，但 cuBLAS 对 FP16 矩阵乘可能走了别的计算路径（这一点我没有核实）。所以"P40 上 FP16 一定很慢"这个说法不成立，混合精度是否有收益，要看阶段 1.3 的训练实测。把两个数字记进附录。</p>
+
+    <div class="info-box success"><strong>实测（ubuntu1，2026-12-09）：</strong>
+<pre><code>GRID P40-12Q mem GB: 12.9
+torch.float32    n=4096  15.6 ms/iter  8.83 TFLOPS
+torch.float16    n=4096  13.7 ms/iter  10.06 TFLOPS</code></pre>
+    <code>mem GB: 12.9</code> 就是 12288 MiB，只是按 10^9 字节换算成 GB。FP32 的 8.83 TFLOPS 约为理论峰值 12 TFLOPS 的 74%。</div>
+
+    <h4>命令解读</h4>
+    <table>
+      <thead><tr><th>代码</th><th>作用</th></tr></thead>
+      <tbody>
+        <tr><td><code>torch.randn(n, n, device=dev, dtype=dtype)</code></td><td>直接在 GPU 上生成 n×n 的随机矩阵，<code>dtype</code> 决定精度（float32 或 float16）。数据不经过 CPU，测的才是纯 GPU 算力</td></tr>
+        <tr><td><code>for _ in range(3): a @ b</code></td><td><strong>预热</strong>：头几次运行要初始化 cuBLAS、选择算法，比较慢，不计入计时</td></tr>
+        <tr><td><code>torch.cuda.synchronize()</code>（计时前后各一次）</td><td>GPU 是异步的，不同步的话，计时量到的只是"提交任务"的时间，不是"算完"的时间</td></tr>
+        <tr><td><code>(time.time() - t) / iters</code></td><td>20 次循环的平均耗时，<code>iters=20</code> 让单次抖动影响变小</td></tr>
+        <tr><td><code>2 * n ** 3 / dt / 1e12</code></td><td>n×n 矩阵乘法需要 n³ 次乘法和约 n³ 次加法，共约 2n³ 次浮点运算；除以耗时得 FLOPS，再除以 10¹² 换成 TFLOPS</td></tr>
+        <tr><td><code>python ~/lab/bench_matmul.py</code></td><td>运行脚本。可以多跑几次看波动，vGPU 的时间片调度会让数字有小幅变化</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section" id="s0b">
+  <div class="section-header">阶段 0 补充：调整 vCPU，解决 CPU 瓶颈（0.6）</div>
+  <div class="section-content">
+    <p>阶段 1 的第一轮基线显示：ResNet-18 训练时 GPU 只用了约 58%，4 个 vCPU 却接近满载。这一节记录怎么发现、怎么改、改完的效果。ubuntu1 已经完成，ubuntu2 照做。</p>
+
+    <h3>0.6.1 怎么发现是 CPU 瓶颈</h3>
+    <p>需要同时看两边：GPU 利用率和 CPU 占用。训练时开三个终端：</p>
+    <pre><code># 终端 A：训练
+python train_cifar.py --epochs 4
+
+# 终端 B：采样 GPU，同时存日志
+nvidia-smi dmon -s um -d 1 | tee ~/lab/dmon_fp32.log
+
+# 终端 C：看 CPU
+htop</code></pre>
+    <p>训练结束后，只统计训练期间的 GPU 利用率：</p>
+    <pre><code>awk '$2 ~ /^[0-9]+$/ &amp;&amp; $2 &gt; 0 {s+=$2; n++} END {print "active avg:", s/n, "samples:", n}' ~/lab/dmon_fp32.log</code></pre>
+    <table>
+      <thead><tr><th>命令 / 片段</th><th>作用</th></tr></thead>
+      <tbody>
+        <tr><td><code>| tee ~/lab/dmon_fp32.log</code></td><td><code>tee</code> 把输出同时显示在屏幕上并写进文件，这样可以事后统计</td></tr>
+        <tr><td><code>awk '…' 文件</code></td><td><code>awk</code> 按行处理文本，默认用空白分列。<code>$2</code> 是第 2 列，也就是 <code>sm</code>（GPU 计算单元利用率）</td></tr>
+        <tr><td><code>$2 ~ /^[0-9]+$/</code></td><td>只处理第 2 列是纯数字的行，自动跳过以 <code>#</code> 开头的两行表头</td></tr>
+        <tr><td><code>&amp;&amp; $2 &gt; 0</code></td><td>再排除 <code>sm</code> 为 0 的行，也就是训练开始前和结束后的空闲采样，只保留训练期间的数据</td></tr>
+        <tr><td><code>{s+=$2; n++}</code></td><td>对每条符合条件的行：把 <code>sm</code> 累加到 <code>s</code>，计数 <code>n</code> 加 1</td></tr>
+        <tr><td><code>END {print …, s/n}</code></td><td>读完所有行之后输出平均值（总和除以个数）</td></tr>
+        <tr><td><code>htop</code></td><td>交互式进程监视器。顶部 0 到 3 的横条是每个 vCPU 的占用率，下面列表的 <code>CPU%</code> 列是每个进程占用的核数（100% 等于一个核）。看到训练期间 4 个核都在 75% 到 98%，说明 CPU 已经满载</td></tr>
+        <tr><td><code>pkill -f "nvidia-smi dmon" || true</code></td><td>清理残留的采样进程。<code>pkill -f</code> 按完整命令行匹配并结束进程；<code>|| true</code> 让没有匹配进程时（<code>pkill</code> 返回非 0）也不算失败</td></tr>
+        <tr><td><code>pgrep -fa "nvidia-smi dmon|train_cifar"</code></td><td>列出匹配的进程。<code>-f</code> 匹配完整命令行，<code>-a</code> 显示完整命令。没有输出表示已经清干净</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box warning"><strong>教训：</strong>第一次采样的数据无效，因为采样时训练没有在跑，并且之前残留了 3 个 <code>dmon</code> 进程。判断一份采样有没有意义：<code>sm</code> 要么是 0（空闲），要么在训练期间有持续的非零值；采样前后要用 <code>htop</code> 或 <code>pgrep -fa train_cifar</code> 确认训练真的在运行。</div>
+
+    <h3>0.6.2 先确认宿主机有多少 CPU</h3>
+    <pre><code>esxcli hardware cpu global get</code></pre>
+    <table>
+      <thead><tr><th>输出字段</th><th>实测</th><th>含义</th></tr></thead>
+      <tbody>
+        <tr><td>CPU Packages</td><td>2</td><td>2 个 CPU 插槽（物理 CPU）</td></tr>
+        <tr><td>CPU Cores</td><td>36</td><td>共 36 个物理核，每个插槽 18 个</td></tr>
+        <tr><td>CPU Threads</td><td>72</td><td>开启超线程后共 72 个线程</td></tr>
+        <tr><td>Hyperthreading Active / Enabled</td><td>true</td><td>超线程已启用</td></tr>
+      </tbody>
+    </table>
+    <p>两台虚机各 8 个 vCPU 一共 16 个，不到 72 个线程的 1/4，资源很宽裕。</p>
+
+    <h3>0.6.3 为什么选 8 个 vCPU（而不是更多）</h3>
+    <ul>
+      <li><strong>设备所在的 NUMA 节点：</strong>vmx 里 <code>pciPassthru0.pxm = "0"</code>，<code>pciPassthru0</code> 是 ConnectX-4 Lx 网卡，说明网卡属于 NUMA 节点 0；P40 在 <code>esxcli hardware pci list</code> 里也是 <code>NUMA Node: 0</code>（vGPU 的 <code>pciPassthru1</code> 没有 <code>pxm</code> 行）。一个插槽有 18 个核，8 个 vCPU 完全能放在同一个节点里，避免跨插槽访问。虚机实际落在哪个节点，还没有用 <code>esxtop</code> 确认过（见 K26）。</li>
+      <li><strong>虚拟 NUMA：</strong>按我的印象，ESXi 在 vCPU 数超过 8 时才默认启用虚拟 NUMA，设成 8 可以避开这个额外变量（这一点我没有核实；vNUMA 的概念和影响见 K26）。</li>
+      <li><strong>够用：</strong>1 个核给训练主进程，6 个核给数据加载子进程，1 个核留给系统。</li>
+    </ul>
+
+    <h3>0.6.4 修改步骤</h3>
+    <pre><code># 1. 在虚机里关机（dls 保持开着）
+sudo shutdown -h now
+
+# 2. Host Client：虚机 → Edit settings → CPU 设为 8，Cores per Socket 设为 8 → Save
+
+# 3. 在 ESXi 的 SSH 里检查（ubuntu1 的 Vmid 是 103，ubuntu2 是 104）
+grep -E 'numvcpus|coresPerSocket|memSize' /vmfs/volumes/SSD1/ubuntu1/ubuntu1.vmx
+grep -i pciPassthru1 /vmfs/volumes/SSD1/ubuntu1/ubuntu1.vmx
+
+# 4. 如果 pciPassthru1 又只剩 fbSizeMB，按 0.2 的方法补回三行，然后：
+vim-cmd vmsvc/reload 103
+vim-cmd vmsvc/power.on 103
+nvidia-smi vgpu
+
+# 5. 开机后在虚机里验证
+nproc
+nvidia-smi -q | grep -i -A3 license</code></pre>
+    <table>
+      <thead><tr><th>命令 / 参数</th><th>作用</th></tr></thead>
+      <tbody>
+        <tr><td><code>sudo shutdown -h now</code></td><td>立即关机并停止（<code>-h</code> 是 halt）。带直通设备或 vGPU 的虚机不能热加 CPU，必须关机后再改</td></tr>
+        <tr><td>Cores per Socket</td><td>每个虚拟插槽里的核数。设成和 vCPU 数相同（8），虚机里看到的是 1 个插槽 8 个核，拓扑最简单</td></tr>
+        <tr><td><code>numvcpus</code></td><td>vmx 里的 vCPU 总数，应该是 <code>"8"</code></td></tr>
+        <tr><td><code>cpuid.coresPerSocket</code></td><td>对应 Host Client 里的 Cores per Socket</td></tr>
+        <tr><td><code>nproc</code></td><td>输出当前可用的处理器数量（逻辑 CPU 数），应显示 8</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box warning"><strong>每次在 Host Client 里改虚机配置，保存后都要检查 <code>pciPassthru1</code>：</strong>vGPU 参数可能被清掉（见 0.2）。</div>
+
+    <h3>0.6.5 改完后的效果（ubuntu1 实测）</h3>
+    <p>改完后，训练命令加上 <code>--workers 6</code>：</p>
+    <pre><code>python train_cifar.py --epochs 4 --workers 6</code></pre>
+    <p><code>--workers</code> 是数据加载的子进程数。8 个 vCPU 的分配是：1 个主进程 + 6 个数据加载子进程 + 1 个留给系统。</p>
+    <table>
+      <thead><tr><th>配置</th><th>epoch 1 到 3 吞吐（img/s）</th><th>平均</th><th>GPU <code>sm</code> 平均</th><th>CPU</th></tr></thead>
+      <tbody>
+        <tr><td>4 vCPU，workers 3</td><td>5356、5534、5319</td><td>约 5403</td><td>58.2%（37 个采样）</td><td>4 个核 75% 到 98%，满载</td></tr>
+        <tr><td>8 vCPU，workers 6</td><td>8447、8817、8764</td><td>约 8676</td><td>约 93%（18 个采样，85% 到 97%）</td><td>—</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box success"><strong>结论：</strong>吞吐提高约 60%，GPU 利用率从 58% 升到约 93%，瓶颈从 CPU 转到了 GPU。同时改了 vCPU 数和 workers，两者各自的贡献没有拆分。ubuntu2 要做同样的修改，之后两台的基线才能对比，阶段 3 的扩展效率才有意义。</div>
+  </div>
+</section>
+
+<section class="section" id="s1">
+  <div class="section-header">阶段 1：单卡训练</div>
+  <div class="section-content">
+    <p>目的是建立单卡基线，后面阶段 3 的扩展效率要拿它做分母。先在 ubuntu1 上做，ubuntu2 上同样的脚本再跑一遍确认两台一致。</p>
+
+    <h3>1.1 训练脚本（单卡和分布式共用）</h3>
+    <p>这个脚本用 <code>python</code> 直接运行就是单卡；用 <code>torchrun</code> 启动就是 DDP（阶段 3）。数据集每个节点各下载一份，避免跨机共享文件。</p>
+    <pre><code>cat &gt; ~/lab/train_cifar.py &lt;&lt;'EOF'
+import argparse
+import os
+import time
+
+import torch
+import torch.distributed as dist
+import torch.nn as nn
+import torchvision
+import torchvision.transforms as T
+from torch.nn.parallel import DistributedDataParallel as DDP
+from torch.utils.data import DataLoader
+from torch.utils.data.distributed import DistributedSampler
+
+p = argparse.ArgumentParser()
+p.add_argument("--arch", default="resnet18")
+p.add_argument("--bs", type=int, default=128, help="per-GPU batch size")
+p.add_argument("--epochs", type=int, default=3)
+p.add_argument("--amp", action="store_true", help="fp16 autocast")
+p.add_argument("--workers", type=int, default=3)
+p.add_argument("--backend", default="nccl")
+p.add_argument("--data", default=os.path.expanduser("~/data"))
+args = p.parse_args()
+
+ddp = "RANK" in os.environ
+if ddp:
+    dist.init_process_group(backend=args.backend)
+    rank, world = dist.get_rank(), dist.get_world_size()
+    local_rank = int(os.environ["LOCAL_RANK"])
+else:
+    rank, world, local_rank = 0, 1, 0
+
+torch.cuda.set_device(local_rank)
+dev = torch.device("cuda", local_rank)
+torch.backends.cudnn.benchmark = True
+
+tf = T.Compose([
+    T.RandomCrop(32, padding=4),
+    T.RandomHorizontalFlip(),
+    T.ToTensor(),
+    T.Normalize((0.4914, 0.4822, 0.4465), (0.2470, 0.2435, 0.2616)),
+])
+
+if local_rank == 0:
+    torchvision.datasets.CIFAR10(args.data, train=True, download=True)
+if ddp:
+    dist.barrier()
+
+ds = torchvision.datasets.CIFAR10(args.data, train=True, download=False, transform=tf)
+sampler = DistributedSampler(ds, shuffle=True) if ddp else None
+dl = DataLoader(ds, batch_size=args.bs, shuffle=(sampler is None), sampler=sampler,
+                num_workers=args.workers, pin_memory=True, drop_last=True,
+                persistent_workers=args.workers > 0)
+
+model = getattr(torchvision.models, args.arch)(num_classes=10).to(dev)
+if ddp:
+    model = DDP(model, device_ids=[local_rank])
+
+opt = torch.optim.SGD(model.parameters(), lr=0.1, momentum=0.9, weight_decay=5e-4)
+scaler = torch.amp.GradScaler("cuda", enabled=args.amp)
+crit = nn.CrossEntropyLoss()
+
+if rank == 0:
+    print(f"arch={args.arch} bs/GPU={args.bs} world={world} amp={args.amp} backend={args.backend if ddp else 'none'}", flush=True)
+
+for epoch in range(args.epochs):
+    if sampler is not None:
+        sampler.set_epoch(epoch)
+    model.train()
+    torch.cuda.synchronize()
+    t0 = time.time()
+    n = 0
+    loss_sum = torch.zeros((), device=dev)
+    for x, y in dl:
+        x = x.to(dev, non_blocking=True)
+        y = y.to(dev, non_blocking=True)
+        opt.zero_grad(set_to_none=True)
+        with torch.autocast("cuda", dtype=torch.float16, enabled=args.amp):
+            loss = crit(model(x), y)
+        scaler.scale(loss).backward()
+        scaler.step(opt)
+        scaler.update()
+        n += x.size(0)
+        loss_sum += loss.detach()
+    torch.cuda.synchronize()
+    dt = time.time() - t0
+    if rank == 0:
+        print(f"epoch {epoch}  loss {loss_sum.item() / len(dl):.3f}  time {dt:.1f}s  "
+              f"global {n * world / dt:.0f} img/s  per-GPU {n / dt:.0f} img/s  "
+              f"peak mem {torch.cuda.max_memory_allocated() / 2**30:.2f} GiB", flush=True)
+
+if ddp:
+    dist.destroy_process_group()
+EOF</code></pre>
+    <div class="info-box"><strong>说明：</strong>用的是 torchvision 自带的 ResNet-18，它的第一层是为 ImageNet 设计的（7×7 卷积加池化），放在 32×32 的 CIFAR 图片上精度不会很高，但这里的目的是测吞吐和通信，不是刷精度。脚本里的 <code>torch.amp.GradScaler("cuda")</code> 要求 PyTorch 2.3 以上。</div>
+
+    <h4>脚本逐段解读</h4>
+    <table>
+      <thead><tr><th>代码段</th><th>作用</th></tr></thead>
+      <tbody>
+        <tr><td><code>argparse</code> 参数</td><td><code>--arch</code> 模型名（torchvision 里的任意名字，如 resnet18、resnet50）；<code>--bs</code> <strong>每块 GPU</strong> 的 batch size；<code>--epochs</code> 训练轮数；<code>--amp</code> 打开 FP16 混合精度；<code>--workers</code> 读数据的子进程数（4 vCPU 所以默认 3）；<code>--backend</code> 分布式后端（nccl 或 gloo）；<code>--data</code> 数据集目录</td></tr>
+        <tr><td><code>ddp = "RANK" in os.environ</code></td><td>用 <code>torchrun</code> 启动时，它会给每个进程设置 <code>RANK</code>、<code>WORLD_SIZE</code>、<code>LOCAL_RANK</code> 环境变量；直接 <code>python</code> 运行时没有这些变量，脚本就走单卡分支。这样同一个脚本两种用法</td></tr>
+        <tr><td><code>dist.init_process_group(backend=…)</code></td><td>让所有进程互相找到对方、建立通信。<code>rank</code> 是全局进程编号，<code>world</code> 是总进程数，<code>local_rank</code> 是本机内的编号，用来选 GPU（每台只有一块卡，所以都是 0）</td></tr>
+        <tr><td><code>cudnn.benchmark = True</code></td><td>输入尺寸固定时，让 cuDNN 在最初几步试跑多种卷积算法并选最快的。代价是第 0 个 epoch 偏慢，所以吞吐以后面的 epoch 为准</td></tr>
+        <tr><td><code>T.Compose([…])</code> 数据变换</td><td><code>RandomCrop(32, padding=4)</code> 和 <code>RandomHorizontalFlip()</code> 是数据增强（随机裁剪、随机左右翻转）；<code>ToTensor()</code> 把图片转成张量；<code>Normalize(均值, 标准差)</code> 用 CIFAR-10 的统计值把像素标准化，训练更稳定</td></tr>
+        <tr><td><code>if local_rank == 0: …download=True</code> 和 <code>dist.barrier()</code></td><td>每台机器上只由 local rank 0 下载数据集（两台机器各有自己的磁盘），<code>barrier()</code> 让所有进程在这里等齐，避免有的进程在数据还没下好时就去读</td></tr>
+        <tr><td><code>DistributedSampler</code> + <code>set_epoch</code></td><td>多卡时把数据集切开，每块卡看不同的一部分，合起来是完整的一遍。<code>set_epoch</code> 让每个 epoch 的随机顺序不同</td></tr>
+        <tr><td><code>DataLoader(…)</code> 的几个参数</td><td><code>num_workers</code>：多个子进程并行读取和变换数据；<code>pin_memory=True</code>：用锁页内存，加快 CPU 到 GPU 的拷贝；<code>drop_last=True</code>：丢掉最后凑不满一批的数据，保证各卡的批数一致，否则 DDP 会卡住；<code>persistent_workers</code>：epoch 之间不重启子进程</td></tr>
+        <tr><td><code>DDP(model, device_ids=[local_rank])</code></td><td>分布式数据并行：每块卡有一份完整的模型，反向传播时自动对梯度做 all-reduce（求平均），保证各卡的参数始终一致。单卡时不包装</td></tr>
+        <tr><td><code>SGD(lr=0.1, momentum=0.9, weight_decay=5e-4)</code></td><td>带动量的随机梯度下降，学习率 0.1，权重衰减 5e-4，是 CIFAR 上常见的设置</td></tr>
+        <tr><td><code>GradScaler</code> + <code>autocast</code></td><td>混合精度。<code>autocast</code> 让前向计算用 FP16；FP16 的数值范围小，梯度容易变成 0，<code>GradScaler</code> 先把损失放大再反向传播、更新前缩回来。不加 <code>--amp</code> 时 <code>enabled=False</code>，两者都不起作用</td></tr>
+        <tr><td>训练循环</td><td>标准五步：<code>zero_grad</code> 清梯度 → 前向算损失 → <code>backward</code> 反向传播 → <code>step</code> 更新参数 → 累计。<code>loss_sum</code> 一直留在 GPU 上累加，不在每步调用 <code>.item()</code>，因为 <code>.item()</code> 会强制同步，拖慢速度</td></tr>
+        <tr><td>吞吐统计</td><td><code>n</code> 是这块卡处理的图片数，<code>per-GPU img/s = n / 耗时</code>；<code>global img/s = n × world / 耗时</code> 是所有卡合计。<code>max_memory_allocated()</code> 是这个进程的峰值显存</td></tr>
+      </tbody>
+    </table>
+
+    <h3>1.2 在单卡上跑基线</h3>
+    <p>开两个终端。终端 A 跑训练，终端 B 看 GPU：</p>
+    <pre><code># 终端 A
+source ~/venv/bin/activate
+cd ~/lab
+python train_cifar.py --epochs 4
+
+# 终端 B
+nvidia-smi dmon -s um -d 2</code></pre>
+    <p>第一次运行会下载 CIFAR-10（约 170 MB，来自 cs.toronto.edu）。如果下载很慢或失败，在 Mac 上下载好 <code>cifar-10-python.tar.gz</code>，放到虚机 <code>~/data</code> 下再运行，torchvision 会自己解压。</p>
+    <h4>命令解读</h4>
+    <table>
+      <thead><tr><th>命令</th><th>作用</th></tr></thead>
+      <tbody>
+        <tr><td><code>python -m py_compile ~/lab/train_cifar.py &amp;&amp; echo "syntax ok"</code></td><td><code>py_compile</code> 只把脚本编译一遍，用来检查语法，不会运行它（所以不会下载数据，也不占 GPU）。<code>&amp;&amp;</code> 表示前一条成功了才执行后面的 <code>echo</code>。看到 <code>syntax ok</code> 说明复制粘贴没有出错</td></tr>
+        <tr><td><code>python train_cifar.py --epochs 4</code></td><td>单卡训练 4 个 epoch，默认 ResNet-18、每卡 batch 128、FP32。第一次运行会先下载 CIFAR-10（约 170 MB）到 <code>~/data</code></td></tr>
+        <tr><td><code>nvidia-smi dmon -s um -d 2</code></td><td><code>dmon</code> 是设备监控模式，像 <code>top</code> 一样持续输出。<code>-s um</code> 选择指标组：<code>u</code> 是利用率，<code>m</code> 是显存；<code>-d 2</code> 是每 2 秒输出一行</td></tr>
+        <tr><td><code>dmon</code> 的列</td><td><code>sm</code>：计算单元利用率（%）；<code>mem</code>：显存带宽利用率（%）；<code>fb</code>：已用显存（MB）。vGPU 下部分列可能显示 N/A，属于正常</td></tr>
+      </tbody>
+    </table>
+
+    <p><strong>怎么读结果：</strong></p>
+    <ul>
+      <li>第 0 个 epoch 包含 cuDNN 的 benchmark 预热，吞吐偏低，<strong>以第 1 个 epoch 之后的数字为准</strong>。</li>
+      <li><code>per-GPU img/s</code> 就是单卡基线，记进附录。</li>
+      <li><code>peak mem</code> 是峰值显存，了解 12 GB 的余量。</li>
+      <li>终端 B 里 GPU 利用率如果明显低于 90%，说明数据加载（CPU）是瓶颈，4 个 vCPU 是限制因素。vGPU 下 <code>dmon</code> 的部分列可能显示 N/A，属于正常。</li>
+    </ul>
+
+    <div class="info-box success"><strong>实测（ubuntu1，2026-12-09，FP32，bs=128，4 epoch）：</strong>
+<pre><code>arch=resnet18 bs/GPU=128 world=1 amp=False backend=none
+epoch 0  loss 2.087  time 11.3s  global 4431 img/s  per-GPU 4431 img/s  peak mem 3.07 GiB
+epoch 1  loss 1.543  time 9.3s  global 5394 img/s  per-GPU 5394 img/s  peak mem 3.07 GiB
+epoch 2  loss 1.342  time 9.3s  global 5361 img/s  per-GPU 5361 img/s  peak mem 3.07 GiB
+epoch 3  loss 1.180  time 8.3s  global 6024 img/s  per-GPU 6024 img/s  peak mem 3.07 GiB</code></pre>
+第 1 个 epoch 之后的平均约 5590 img/s，峰值显存 3.07 GiB（12 GB 的 1/4 左右，还有很大余量）。第 0 个 epoch 偏慢是 cuDNN 预热。训练 loss 从 2.087 降到 1.180，收敛正常。<strong>GPU 利用率（第二次实测）：</strong>训练期间 <code>dmon</code> 的 <code>sm</code> 平均 58.2%（37 个采样点，基本在 55% 到 67% 之间），低于 90%。同时 htop 显示 4 个 vCPU 几乎跑满（约 75% 到 98%），主进程约占 98% 单核。结论：瓶颈在 CPU 侧（数据增强与 Python 启动 CUDA 内核），P40 的算力远未用完。第二次运行的吞吐（epoch 1 到 3）为 5356、5534、5319 img/s，平均约 5403。<br><strong>注意：</strong>vGPU 下 <code>dmon</code> 的 <code>fb</code> 列一直是 430 MB，与脚本报告的 3.07 GiB 峰值对不上，以后显存以脚本的 <code>peak mem</code> 为准。</div>
+
+<h3>1.3 混合精度对比：在 P40 上是否有收益</h3>
+    <pre><code>python train_cifar.py --epochs 4 --amp</code></pre>
+    <p><strong>预期：</strong>P40 没有 Tensor Core，混合精度拿不到 Tensor Core 的加速。0.5 里矩阵乘 FP16 比 FP32 略快（10.06 对 8.83 TFLOPS），所以 <code>--amp</code> 可能小幅提速，也可能因为类型转换和 GradScaler 的开销而持平甚至更慢，以实测为准。这说明"混合精度一定加速"这句话依赖硬件。把两组 img/s 对比记进附录。</p>
+    <div class="info-box warning"><strong>实测（ubuntu1，ResNet-18，bs=128，4 epoch）：</strong>
+<pre><code>arch=resnet18 bs/GPU=128 world=1 amp=True backend=none
+epoch 0  loss 2.213  time 16.7s  global 2988 img/s  peak mem 3.05 GiB
+epoch 1  loss 1.563  time 8.5s   global 5889 img/s  peak mem 3.05 GiB
+epoch 2  loss 1.344  time 9.1s   global 5484 img/s  peak mem 3.05 GiB
+epoch 3  loss 1.180  time 9.0s   global 5529 img/s  peak mem 3.05 GiB</code></pre>
+epoch 1 到 3 平均约 5634 img/s，FP32 为约 5403 img/s，差异约 4%，在波动范围内；峰值显存 3.05 对 3.07 GiB，几乎相同。<strong>结论：这个对比不能说明 P40 上 FP16 有没有收益。</strong>因为 ResNet-18 的训练受 CPU 数据加载限制（GPU 的 <code>sm</code> 平均约 58%），GPU 算得快慢都被"数据送得慢"掩盖了。</div>
+    <p><strong>要让 GPU 成为瓶颈再比一次：</strong>换计算量更大的 ResNet-50：</p>
+    <pre><code>python train_cifar.py --epochs 3 --arch resnet50 --bs 64
+python train_cifar.py --epochs 3 --arch resnet50 --bs 64 --amp</code></pre>
+    <div class="info-box success"><strong>实测（ubuntu1，8 vCPU，ResNet-50，bs=64，GPU 已接近满负荷）：</strong>
+<pre><code>arch=resnet50 amp=False
+epoch 1  2027 img/s  peak mem 5.19 GiB
+epoch 2  1944 img/s  peak mem 5.19 GiB
+# 平均约 1986 img/s
+
+arch=resnet50 amp=True
+epoch 1  1505 img/s  peak mem 5.15 GiB
+epoch 2  1634 img/s  peak mem 5.15 GiB
+# 平均约 1570 img/s（约为 FP32 的 79%）</code></pre>
+<strong>结论：</strong>在 GPU 成为瓶颈时，P40 上的混合精度不但没有加速，反而变慢约 21%。峰值显存几乎相同（5.15 对 5.19），原因是被 cuDNN benchmark 的临时工作区（约 4.4 GiB）掩盖了，关掉 benchmark 后，AMP 每样本的显存增长约为 FP32 的一半（粗略估算），详见 1.4 的对照实验。吞吐变慢的原因是 P40 没有 Tensor Core，混合精度走普通 FP16 路径，再叠加类型转换和 GradScaler 的开销。之后训练默认用 FP32，不必开 <code>--amp</code>。</div>
+
+    <h3>1.4 batch size 对显存和吞吐的影响</h3>
+    <pre><code>for bs in 32 64 128 256; do
+  echo "== bs=$bs"
+  python train_cifar.py --epochs 3 --bs $bs 2&gt;&amp;1 | tail -1
+done</code></pre>
+    <p>观察：batch 变大吞吐通常先升后平，显存持续上升。如果 <code>bs=256</code> 出现 <code>CUDA out of memory</code>，那就是你碰到 12 GB 的边界了，记下这个值。</p>
+    <div class="info-box success"><strong>实测（ubuntu2，8 vCPU，ResNet-50，每个配置只跑 1 个 epoch，含 cuDNN 预热）：</strong>
+      <table>
+        <thead><tr><th>bs</th><th>FP32 img/s</th><th>FP32 峰值显存</th><th>AMP img/s</th><th>AMP 峰值显存</th><th>AMP 对 FP32 速度比</th></tr></thead>
+        <tbody>
+          <tr><td>16</td><td>473</td><td>4.76 GiB</td><td>346</td><td>4.75 GiB</td><td>0.73</td></tr>
+          <tr><td>32</td><td>884</td><td>4.82 GiB</td><td>612</td><td>4.79 GiB</td><td>0.69</td></tr>
+          <tr><td>64</td><td>1622</td><td>5.19 GiB</td><td>971</td><td>5.15 GiB</td><td>0.60</td></tr>
+          <tr><td>128</td><td>2817</td><td>5.95 GiB</td><td>1399</td><td>5.87 GiB</td><td>0.50</td></tr>
+        </tbody>
+      </table>
+      <strong>观察：</strong>
+      <ul>
+        <li>显存有约 4.7 GiB 的固定部分（bs=16 时就已经 4.76 GiB，而参数、梯度、动量合计只有约 0.3 GiB）；从 bs=16 到 128 只多约 1.2 GiB，每样本约 11 MiB。这个固定部分已由下面的对照实验确认：它是 <code>cudnn.benchmark = True</code> 时 cuDNN 试算法申请的临时工作区。</li>
+        <li>AMP 几乎没省显存：峰值只低 0.01 到 0.08 GiB，每样本增长的斜率只小约 6%。</li>
+        <li>AMP 比 FP32 慢，且 batch 越大差距越大（速度比 0.73 降到 0.50）。这里只跑 1 个 epoch，AMP 的预热更长，速度比偏低；稳态（bs=64，epoch 1 到 2）的速度比约 0.79。</li>
+        <li>FP32 吞吐随 bs 近似线性增长，bs=128 的 2817 img/s 比 bs=64 的稳态 1986 高约 40%。显存够用时 bs 越大越划算。</li>
+        <li>bs=128 的 loss 为 4.8，高于随机猜测的 2.3，说明学习率 0.1 下训练在第一个 epoch 不稳，本测试只看吞吐，不受影响。</li>
+      </ul></div>
+    <div class="info-box success"><strong>对照实验（ubuntu2，ResNet-50，把 <code>cudnn.benchmark</code> 改成 <code>False</code>，每个配置 1 个 epoch）：</strong>
+<pre><code>sed 's/cudnn.benchmark = True/cudnn.benchmark = False/' train_cifar.py &gt; train_nobench.py
+for bs in 32 128; do
+  python train_nobench.py --epochs 1 --arch resnet50 --bs $bs --workers 6 | tail -1
+  python train_nobench.py --epochs 1 --arch resnet50 --bs $bs --workers 6 --amp | tail -1
+done</code></pre>
+      <table>
+        <thead><tr><th>bs</th><th>模式</th><th>benchmark 开：峰值显存</th><th>benchmark 关：峰值显存</th><th>benchmark 开：img/s</th><th>benchmark 关：img/s</th></tr></thead>
+        <tbody>
+          <tr><td>32</td><td>FP32</td><td>4.82 GiB</td><td><strong>0.38 GiB</strong></td><td>884</td><td>897</td></tr>
+          <tr><td>32</td><td>AMP</td><td>4.79 GiB</td><td><strong>0.37 GiB</strong></td><td>612</td><td>746</td></tr>
+          <tr><td>128</td><td>FP32</td><td>5.95 GiB</td><td><strong>0.47 GiB</strong></td><td>2817</td><td>1195</td></tr>
+          <tr><td>128</td><td>AMP</td><td>5.87 GiB</td><td><strong>0.42 GiB</strong></td><td>1399</td><td>2028</td></tr>
+        </tbody>
+      </table>
+      <strong>结论：</strong>
+      <ul>
+        <li>固定的约 4.4 GiB 显存消失了，峰值只剩 0.4 到 0.5 GiB，和「参数 + 梯度 + 动量约 0.3 GiB，加上少量激活」的估算吻合。所以之前「显存大头不是参数和激活」的判断成立：大头是 cuDNN benchmark 试算法时临时申请的工作区。这一点由下面的「稳态峰值」实验进一步确认：大工作区只出现在试算法阶段，预热之后消失。</li>
+        <li>用 <code>max_memory_allocated</code> 测到的峰值会把这种临时工作区也算进去，所以「峰值显存」不等于训练真正需要的显存。要判断模型能不能装进 12 GB，应关掉 benchmark 再测。</li>
+        <li>去掉工作区后，每样本显存增长约 0.9 MiB（FP32，bs 32 到 128）；AMP 约 0.5 MiB，大致是 FP32 的一半，和「FP16 激活占一半空间」的理论一致。之前 AMP 看不出省显存，是被这块工作区淹没了。因为输入只有 32×32，激活本来就小，绝对值只差 0.05 GiB 左右；输入大或模型深时，AMP 的显存收益才明显。两位小数下这个斜率估算误差较大，只作参考。</li>
+        <li>吞吐数字方向不一致：bs=128 的 FP32 从 2817 掉到 1195，而 AMP 从 1399 升到 2028。这两组都只跑了 1 个 epoch，且不是同一时间测的；按理说开启 benchmark 时预热更慢，但实测却更快，与「试算法有额外开销」的解释相反。因此<strong>不能据此断定「启发式选得差」</strong>，只能说数据有矛盾。要定论，需要两种设置各跑多个 epoch，只取稳态值，并保证其他条件一致。</li>
+        <li>实用结论：训练默认保持 <code>cudnn.benchmark = True</code> 追求速度，显存只要不接近 12 GiB 就不用管它；在显存紧张（比如以后装更大的模型）时，先关掉 benchmark 看真实需求。</li>
+      </ul></div>
+    <div class="info-box success"><strong>稳态峰值实验（ubuntu2，ResNet-50，bs=64，benchmark 保持开启）：</strong>
+      在每个 epoch 开头调用 <code>torch.cuda.reset_peak_memory_stats()</code>，这样每个 epoch 的峰值只反映本 epoch 内的最大占用。
+<pre><code>sed 's/^    model.train()$/    model.train(); torch.cuda.reset_peak_memory_stats()/' train_cifar.py &gt; train_peak.py
+grep -n "reset_peak" train_peak.py        # 必须有一行输出，否则 sed 没改到
+python train_peak.py --epochs 3 --arch resnet50 --bs 64 --workers 6
+
+epoch 0  loss 3.471  time 29.5s  global 1693 img/s  peak mem 5.19 GiB
+epoch 1  loss 1.894  time 26.4s  global 1893 img/s  peak mem 0.38 GiB
+epoch 2  loss 1.726  time 27.1s  global 1845 img/s  peak mem 0.38 GiB</code></pre>
+      <strong>结论：</strong>
+      <ul>
+        <li>epoch 0 的峰值 5.19 GiB 是试算法造成的；epoch 1、2 的稳态峰值只有 0.38 GiB。也就是说，大工作区只在预热试算法时出现，选定算法后每一步需要的显存很小，和 benchmark 关闭时的数量级相同。</li>
+        <li>benchmark 开时的稳态速度约 1850 到 1890 img/s，和之前测的稳态约 1986 同一量级，没有因为显存降下来而变慢。</li>
+        <li>注意区分两个数：脚本报的是张量实际占用的峰值（<code>max_memory_allocated</code>）；PyTorch 默认把释放的显存留在缓存里不还给驱动，所以训练期间 <code>nvidia-smi</code> 看到的占用可能仍然高于 0.38 GiB。这一点我没有在本环境里量过，需要时用 <code>nvidia-smi</code> 或 <code>torch.cuda.memory_reserved()</code> 核对。</li>
+        <li>之前 1.4 的 batch 扫描表里，「峰值显存」一列因此包含了预热期的工作区，不代表稳态需求。判断模型能不能装进 12 GiB，以稳态峰值为准。</li>
+      </ul></div>
+
+    <h3>1.5 nanoGPT：训练一个小语言模型</h3>
+    <p>在 ubuntu1 上做。需要克隆 GitHub 上的仓库；ubuntu1 访问 GitHub 之前出现过卡住，如果卡住，就在 ubuntu2 上克隆再用 <code>scp -r</code> 拷过来。</p>
+    <pre><code>cd ~/lab
+git clone --depth 1 https://github.com/karpathy/nanoGPT
+cd nanoGPT
+pip install numpy tqdm requests tiktoken   # tiktoken 是 sample.py 顶部就会 import 的，即使是字符级模型也需要
+python data/shakespeare_char/prepare.py</code></pre>
+    <div class="info-box warning"><strong>待验证：</strong><code>prepare.py</code> 会从 GitHub 的 raw 地址下载莎士比亚文本 <code>input.txt</code>，访问不通时在 Mac 上下载后 <code>scp</code> 到 <code>~/lab/nanoGPT/data/shakespeare_char/input.txt</code>，再重新运行脚本。</div>
+    <p>训练。P40 不支持 bf16，也不能用 <code>torch.compile</code>（Triton 对 Pascal 的支持我没有核实，先关掉），所以显式指定：</p>
+    <pre><code>python train.py config/train_shakespeare_char.py \
+  --device=cuda --compile=False --dtype=float32 \
+  --max_iters=2000 --lr_decay_iters=2000 --eval_interval=500 --log_interval=10 2&gt;&amp;1 | tee train.log</code></pre>
+    <p>关于两个新增参数：<code>--lr_decay_iters=2000</code> 让学习率在 2000 步时降到最低值 <code>min_lr</code>（1e-4），与 <code>--max_iters</code> 对齐。如果不加，它会用配置文件里的 5000，第 2000 步时学习率仍高于最低值（约 6.9e-4）。<code>tee train.log</code> 把输出同时保存到文件，防止 tmux 或 SSH 断开后评估记录丢失。</p>
+    <p>训练结束后生成文本：</p>
+    <pre><code>python sample.py --out_dir=out-shakespeare-char --device=cuda --compile=False --dtype=float32</code></pre>
+    <p><strong>通过标准：</strong>训练 loss 从 4 以上降到 1.5 左右（字符级模型，具体数值以实测为准）；<code>sample.py</code> 输出的文字看起来像莎士比亚风格的英文，不是乱码。记下每次迭代耗时（日志里 <code>time</code> 一列）。日志里的 <code>mfu</code> 是按 A100 的峰值算的，在 P40 上没有参考意义，忽略。</p>
+    <div class="info-box success"><strong>实测（ubuntu2，8 vCPU，<code>--dtype=float32</code>，2000 步，benchmark 未改动）：</strong>
+      <table>
+        <thead><tr><th>步数</th><th>train loss（评估时，200 个 batch 平均）</th><th>val loss</th></tr></thead>
+        <tbody>
+          <tr><td>0</td><td>4.287</td><td>4.282</td></tr>
+          <tr><td>500、1000、1500</td><td colspan="2">未记录：这三步的评估行只在 tmux 输出里，会话关闭后没有保存。下次训练时把输出 <code>tee</code> 到文件，见下方建议</td></tr>
+          <tr><td>2000</td><td>1.075</td><td>1.456</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li>稳态每步约 230 ms（<code>time</code> 一列），2000 步约 7.7 分钟。</li>
+        <li><strong>实际配置已核实：</strong>读取 <code>ckpt.pt</code> 里保存的 config，<code>max_iters=2000</code>、<code>lr_decay_iters=2000</code>、<code>learning_rate=1e-3</code>、<code>min_lr=1e-4</code>、<code>eval_interval=500</code>、<code>dtype=float32</code>、<code>compile=False</code>。<code>iter_num=2000</code>，<code>best_val_loss=1.4562</code>，与 step 2000 的评估一致，说明最后一步就是保存的模型。</li>
+        <li>单步 loss 从 4.26（第 0 步）降到 1.7 左右（约第 400 步）再到 1.15 到 1.19（第 1900 步之后），下降趋势正常。</li>
+        <li><strong>过拟合迹象：</strong>train loss 1.075 远低于 val loss 1.456，差距约 0.38。原因是数据只有约 1.1M 个字符，模型约 10.65M 参数，能记住训练集的局部片段。源码配置里也注明了「we expect to overfit on this small dataset」。<strong>判断模型好坏应看 val loss</strong>，它也是决定保存哪一个 checkpoint 的依据。</li>
+        <li>通过标准「loss 降到 1.5 左右」满足（val 1.456）。</li>
+      </ul></div>
+
+    <div class="info-box success"><strong>阶段 1 完成标准：</strong>ResNet-18 单卡 img/s 基线、AMP 对比、batch size 与显存的关系、nanoGPT 能训练并生成文本。两台虚机各自跑一遍 1.2，确认数字接近。</div>
+  </div>
+</section>
+
+<section class="section" id="s2">
+  <div class="section-header">阶段 2：单卡推理（llama.cpp）</div>
+  <div class="section-content">
+    <p>P40 上不能用 vLLM 和 SGLang，llama.cpp 是这块卡最合适的推理引擎：它支持 Pascal，并且有 INT8 路径，量化模型可以直接跑。</p>
+
+    <h3>2.1 编译 llama.cpp（CUDA，sm_61）</h3>
+    <p>系统里的精简 CUDA 12.9 没有 cuBLAS 开发包，llama.cpp 的 CUDA 后端需要它。先装：</p>
+    <pre><code>sudo apt install -y libcublas-dev-12-9
+ls /usr/local/cuda-12.9/lib64 | grep cublas | head -3</code></pre>
+    <div class="info-box warning"><strong>待验证：</strong>包名 <code>libcublas-dev-12-9</code> 是按 NVIDIA apt 仓库的命名习惯写的，没有核实。如果提示找不到，用 <code>apt-cache search libcublas | grep 12-9</code> 查实际名字。这个包约 1 GB，注意磁盘。</div>
+    <pre><code>cd ~/lab
+git clone --depth 1 https://github.com/ggml-org/llama.cpp
+cd llama.cpp
+cmake -B build \
+  -DGGML_CUDA=ON \
+  -DCMAKE_CUDA_ARCHITECTURES=61 \
+  -DGGML_CUDA_FORCE_MMQ=ON \
+  -DGGML_CUDA_F16=OFF \
+  -DCMAKE_CUDA_COMPILER=/usr/local/cuda-12.9/bin/nvcc \
+  -DGGML_CUDA_COMPRESSION_MODE=none \
+  -DLLAMA_CURL=OFF
+cmake --build build --config Release -j4
+ls build/bin | head -20</code></pre>
+    <p><code>FORCE_MMQ</code> 让它用整数矩阵乘法内核，<code>CUDA_F16=OFF</code> 避免走 P40 上很慢的 FP16 路径，这两项都是针对 Pascal 的设置。<code>COMPRESSION_MODE=none</code> 是这次实测踩坑后加的，见下方的错误说明。编译需要几分钟到十几分钟（8 个 vCPU，<code>-j4</code> 是为了不让 nvcc 占满 16 GB 内存）。GitHub 克隆卡住时，处理方式同 1.5。</p>
+    <p><strong>通过标准：</strong><code>build/bin</code> 下有 <code>llama-cli</code>、<code>llama-bench</code>、<code>llama-server</code>。</p>
+    <div class="info-box success"><strong>实测（ubuntu2，2026-12-11）：</strong>编译成功。<code>./build/bin/llama-cli --list-devices</code> 输出 <code>CUDA0: GRID P40-12Q (12288 MiB, 11293 MiB free)</code>，程序能看到 GPU。空闲比总量少约 1 GB，是 vGPU 和驱动预留。cuBLAS 使用的是 <code>libcublas-dev-12-9</code>（12.9.2.10），cmake 3.28.3，g++ 13.3.0。</div>
+    <div class="info-box error"><strong>实测踩坑：<code>CUDA error: device kernel image is invalid</code></strong>
+      <ul>
+        <li><strong>现象：</strong><code>--list-devices</code> 正常，但 <code>llama-cli</code> 加载模型后第一次 GPU 计算（<code>rms_norm</code>）就崩溃：<code>ggml-cuda.cu:117: CUDA error: device kernel image is invalid</code>，出错位置在 <code>cudaFuncGetAttributes</code>。</li>
+        <li><strong>原因：</strong>llama.cpp 默认 <code>GGML_CUDA_COMPRESSION_MODE=size</code>（选项说明写着需要 CUDA 12.8+），会压缩 GPU 代码。我们用 CUDA 12.9 编译，而 guest 驱动是 535，只支持到 CUDA 12.2（<code>nvidia-smi</code> 显示 <code>CUDA Version: 12.2</code>）。我的判断是旧驱动读不了这种压缩的内核；这个驱动版本要求我没有核实，但症状和配置吻合，改成 <code>none</code> 后问题消失。</li>
+        <li><strong>处理：</strong><code>cmake -B build -DGGML_CUDA_COMPRESSION_MODE=none</code>，重新编译。缓存里确认 <code>GGML_CUDA_COMPRESSION_MODE:STRING=none</code>。</li>
+        <li><strong>教训：</strong>工具链（CUDA 12.9）比驱动（535，CUDA 12.2）新时，简单程序能跑，不代表所有新特性都能用。<code>--list-devices</code> 成功只说明设备能识别，不说明内核能加载。</li>
+      </ul></div>
+
+    <h3>2.2 下载模型</h3>
+    <p>选一个 7B 或 8B 的 <strong>Q4_K_M</strong> 量化 GGUF 模型（约 4 到 5 GB）。国内可以通过镜像站下载：</p>
+    <pre><code>source ~/venv/bin/activate
+pip install -U "huggingface_hub[cli]"
+export HF_ENDPOINT=https://hf-mirror.com
+huggingface-cli download bartowski/Meta-Llama-3.1-8B-Instruct-GGUF \
+  Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf --local-dir ~/models
+ls -lh ~/models</code></pre>
+    <div class="info-box success"><strong>已核实（ubuntu2，2026-12-11）：</strong><code>hf-mirror.com</code> 返回 200，可用；<code>huggingface.co</code> 直连不通（返回 000），下载必须设置 <code>HF_ENDPOINT=https://hf-mirror.com</code>。仓库 <code>bartowski/Meta-Llama-3.1-8B-Instruct-GGUF</code> 中存在 <code>Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf</code>，大小 4.92 GB。新版命令行是 <code>hf download</code>，<code>huggingface_hub</code> 版本为 2.7.0。</div>
+
+    <h3>2.3 跑起来和测速</h3>
+    <pre><code>cd ~/lab/llama.cpp
+./build/bin/llama-cli -m ~/models/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf \
+  -ngl 99 -c 4096 -st --no-display-prompt -n 128 -p "用一句话解释 RoCE 是什么。"</code></pre>
+    <p>这个版本里 <code>-no-cnv</code> 不被识别；<code>-st</code>（<code>--single-turn</code>）表示回答一轮后退出，<code>--no-display-prompt</code> 不回显提示词。参数名变化较快，不确定时用 <code>./build/bin/llama-cli --help | grep -i 关键字</code> 查。</p>
+    <p><code>-ngl 99</code> 表示把所有层放到 GPU 上。启动日志里应该能看到 CUDA 设备和 <code>offloaded N/N layers to GPU</code>。</p>
+    <p>用 <code>llama-bench</code> 做标准化测速：</p>
+    <pre><code>./build/bin/llama-bench -m ~/models/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf -ngl 99 -p 512 -n 128
+./build/bin/llama-bench -m ~/models/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf -ngl 0  -p 512 -n 128</code></pre>
+    <p>输出表里 <code>pp512</code> 是预填充（处理提示词）速度，<code>tg128</code> 是生成速度，单位 tokens/s。第一条是 GPU，第二条是纯 CPU，对比两者看 GPU 的价值。</p>
+    <p><strong>怎么理解：</strong>生成速度主要受显存带宽限制，预填充主要受算力限制。预填充和生成的速度比往往差一个数量级，这是推理优化里"首字延迟"和"生成速度"为什么分开讨论的原因。</p>
+    <div class="info-box success"><strong>实测（ubuntu2，GPU，<code>-ngl 99</code>，Llama 3.1 8B Instruct Q4_K_M，2026-12-11）：</strong>
+      <table>
+        <thead><tr><th>模型</th><th>大小</th><th>参数</th><th>测试</th><th>t/s</th></tr></thead>
+        <tbody>
+          <tr><td>Llama 8B Q4_K_M</td><td>4.58 GiB</td><td>8.03 B</td><td>pp512（预填充）</td><td>970.33 ± 1.58</td></tr>
+          <tr><td>Llama 8B Q4_K_M</td><td>4.58 GiB</td><td>8.03 B</td><td>tg128（生成）</td><td>46.30 ± 0.02</td></tr>
+          <tr><td>Llama 8B Q4_K_M，<code>-ngl 0</code>（纯 CPU，8 vCPU）</td><td>4.58 GiB</td><td>8.03 B</td><td>pp512（预填充）</td><td>375.81 ± 2.29</td></tr>
+          <tr><td>Llama 8B Q4_K_M，<code>-ngl 0</code>（纯 CPU，8 vCPU）</td><td>4.58 GiB</td><td>8.03 B</td><td>tg128（生成）</td><td>6.52 ± 0.03</td></tr>
+        </tbody>
+      </table>
+      <ul>
+        <li><strong>生成是受显存带宽限制的：</strong>每生成一个 token 要把约 4.92 GB 的权重读一遍，46.3 t/s 相当于约 228 GB/s，约为 P40 理论带宽（约 346 GB/s，凭记忆）的 66%。</li>
+        <li><strong>更正：</strong>我之前把预填充速度折算成 15.6 TFLOPS，并据此推断「超过 FP32 峰值，所以走的是 INT8 路径」，这个推理不成立。Q4_K 是量化格式，用的是整数运算，「每 token 2 × 参数量 FLOPs」换算的前提是 FP32 浮点运算，不能拿来和 FP32 峰值比。CPU 预填充也达到了 376 t/s，8 个 vCPU 的 FP32 峰值远低于 6 TFLOPS，同样说明这个换算失效。预填充速度只能和同一设备的其他配置比较，比如 GPU 对 CPU 的 2.6 倍，不要折算成 TFLOPS。</li>
+        <li>预填充速度约是生成速度的 21 倍，印证了「首字延迟」和「生成速度」要分开看。</li>
+        <li>两个数的误差都很小（±1.58、±0.02），说明测试期间 GPU 很稳定；本次测试时另一台虚机没有同时占用 GPU，如果同时跑会因时间片切分而变慢，这一点没有测。</li>
+        <li><code>llama-bench</code> 启动时显示 <code>VMM: no</code>，vGPU 下不支持虚拟内存管理，对本次测试没有影响。</li>
+        <li><strong>GPU 对 CPU 的提升：</strong>生成速度 46.3 对 6.52 t/s，约 <strong>7.1 倍</strong>；预填充 970 对 376 t/s，约 <strong>2.6 倍</strong>。生成的提升远大于预填充，是因为生成受显存带宽限制，P40 的显存带宽比 8 vCPU 的虚拟机内存带宽高得多。CPU 生成 6.52 t/s 约等于 32 GB/s 的有效带宽（凭换算，未测）。</li>
+        <li><strong>注意：</strong>表格里 <code>-ngl 0</code> 的 backend 列仍写 <code>CUDA</code>，这只表示编译时带了 CUDA，不代表计算在 GPU 上进行。以 <code>-ngl 0</code> 时 GPU 不被使用为准（可在另一个终端用 <code>nvidia-smi</code> 确认）。</li>
+        <li><strong>GPU 实际占用已确认：</strong>生成期间 <code>nvidia-smi</code> 显示显存 5204 MiB / 12288 MiB，GPU 利用率约 94%。模型权重约 4.58 GiB，加上 4096 上下文的 KV cache 和缓冲区，与此吻合，说明模型全部在 GPU 上。</li>
+        <li><strong>未解决的小问题：</strong>这台机器上的 <code>llama-cli</code> 运行时，<code>tee</code> 到文件的日志里找不到 <code>offloaded</code> 或 <code>CUDA</code> 的行，原因没有查清。它不影响上面的结论，但以后要确认 offload 层数，要用其他办法（比如查看 <code>--help</code> 里的日志级别选项）。</li>
+      </ul></div>
+
+    <h3>2.4 上下文长度与显存</h3>
+    <pre><code># 终端 A
+./build/bin/llama-cli -m ~/models/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf -ngl 99 -c 4096 -n 64 -p "hello"
+# 终端 A，换成更长的上下文
+./build/bin/llama-cli -m ~/models/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf -ngl 99 -c 16384 -n 64 -p "hello"
+
+# 终端 B 同时看显存
+watch -n 1 nvidia-smi --query-gpu=memory.used,memory.total --format=csv</code></pre>
+    <p>观察：模型权重占的显存是固定的，<code>-c</code> 增大后 KV cache 占的显存线性增长。找到 8B 模型在 12 GB 上能开到多长的上下文，记进附录。</p>
+
+    <h3>2.5 起一个 OpenAI 兼容的 HTTP 服务</h3>
+    <pre><code>./build/bin/llama-server -m ~/models/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf \
+  -ngl 99 -c 4096 --host 0.0.0.0 --port 8080</code></pre>
+    <p>在 Mac 或另一台机器上调用：</p>
+    <pre><code>curl http://192.168.50.89:8080/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"messages":[{"role":"user","content":"用一句话解释 RoCE。"}],"max_tokens":128}'</code></pre>
+    <p>这个接口和 OpenAI 的格式兼容，可以用任何 OpenAI SDK 指向 <code>http://192.168.50.89:8080/v1</code> 调用。<strong>注意：</strong>服务没有任何认证，只在实验网络里开，不用时 Ctrl+C 停掉。</p>
+
+    <div class="info-box success"><strong>阶段 2 完成标准：</strong>llama.cpp 编译通过；8B Q4 模型能在 GPU 上生成文本；GPU 与 CPU 的 tokens/s 对比；上下文长度与显存的关系；HTTP 接口能调通。</div>
+  </div>
+</section>
+
+<section class="section" id="s3">
+  <div class="section-header">阶段 3：双节点 DDP 训练（RoCE 的价值）</div>
+  <div class="section-content">
+    <p>这是这套环境最有特点的一段：用 NCCL 在两台虚机之间同步梯度，通过 RoCE 网卡通信，再和 TCP、Gloo 对比，直观看到 RDMA 网络对分布式训练的作用。</p>
+
+    <h3>3.1 准备第二台虚机</h3>
+    <p>ubuntu2 需要和 ubuntu1 相同的 Python 环境、脚本和数据。ubuntu1 到 ubuntu2 已经免密，直接同步（两台用户名和路径相同，venv 可以直接拷贝，这是个省时的做法，没有验证过）：</p>
+    <pre><code># 在 ubuntu1 上
+rsync -a ~/venv/ lintao@192.168.50.68:~/venv/
+rsync -a ~/lab/ lintao@192.168.50.68:~/lab/
+rsync -a ~/data/ lintao@192.168.50.68:~/data/
+
+# 在 ubuntu2 上验证
+source ~/venv/bin/activate
+python ~/lab/check_torch.py</code></pre>
+    <p><strong>通过标准：</strong>ubuntu2 上 <code>check_torch.py</code> 通过，<code>arch list</code> 含 <code>sm_60</code> 或 <code>sm_61</code>。如果 venv 拷贝后报错，就在 ubuntu2 上按 0.3 和 0.4 重新装一遍。ubuntu2 的根分区也必须先完成 0.1 的扩容。</p>
+
+    <h3>3.2 NCCL 版本的区别（重要）</h3>
+    <ul>
+      <li>实验手册 T9 用的是系统里 apt 装的 <strong>NCCL 2.32.7</strong>，配合 nccl-tests。</li>
+      <li>PyTorch 的 wheel 里<strong>自带另一份 NCCL</strong>（<code>nvidia-nccl-cu12</code> 包），版本由 PyTorch 决定，<code>check_torch.py</code> 里打印的就是这个。</li>
+      <li>两者互不影响。如果 PyTorch 自带的 NCCL 不支持 P40，会在这里出错，而系统那份仍然正常。</li>
+    </ul>
+
+    <h3>3.2b 怎么理解 ib_write_bw 和 NCCL busbw（单位与换算）</h3>
+    <p>实验手册里有两个带宽数字：<code>ib_write_bw</code> 24.46 Gb/s，NCCL <code>all_reduce_perf</code> 128 MB 的 busbw 约 1.7 GB/s。它们的单位不同，先换算成同一个单位：<strong>1 字节 = 8 比特</strong>。</p>
+    <table>
+      <thead><tr><th>数字</th><th>换算</th><th>含义</th></tr></thead>
+      <tbody>
+        <tr><td><code>ib_write_bw</code> 24.46 Gb/s</td><td>÷ 8 ≈ 3.06 GB/s</td><td>25 GbE 线速的约 98%。扣掉的是以太网、IP、UDP、RoCE 的包头开销，所以这就是链路本身能达到的上限，不是网卡的"限制"，而是物理线速</td></tr>
+        <tr><td>NCCL busbw 1.7 GB/s</td><td>× 8 ≈ 13.6 Gb/s</td><td>约为链路上限的 56%</td></tr>
+      </tbody>
+    </table>
+    <h4>两个数字的关系</h4>
+    <ul>
+      <li><code>ib_write_bw</code> 测的是<strong>链路本身</strong>：两台之间只传数据，没有 GPU、没有计算，所以接近线速。</li>
+      <li>NCCL 测的是<strong>整个 all_reduce</strong>：数据要从 GPU 显存拷到主机内存，经网卡发出，对端收到后拷进 GPU，还要做求和运算。</li>
+      <li>nccl-tests 里 <code>algbw = 数据大小 ÷ 耗时</code>，<code>busbw = algbw × 2(n-1)/n</code>。<strong>2 个 rank 时这个系数是 1，busbw 等于 algbw</strong>。</li>
+      <li>2 个 rank 的 ring all_reduce：每个方向要在线上传输的数据量正好等于数据大小（先 reduce-scatter 传一半，再 all-gather 传一半）。所以<strong>此时 busbw 可以直接和链路单方向速率对比</strong>：理想上限就是 3.06 GB/s，实测 1.7 GB/s 达到了 56%。</li>
+      <li>128 MB（134 MB）按 1.7 GB/s 算，一次 all_reduce 约 79 ms。</li>
+    </ul>
+    <h4>为什么只有 56%</h4>
+    <p>以下是我的推测，没有逐项验证：</p>
+    <ul>
+      <li><strong>没有 GPUDirect RDMA（已确认）：</strong>NCCL 日志里 <code>gdr=0</code>，数据要多经过一次主机内存中转，GPU 到主机、主机到网卡、对端网卡到主机、主机到 GPU，各一次拷贝。</li>
+      <li><strong>虚拟化开销：</strong>vGPU 的显存拷贝经过虚拟化层，PCIe 拷贝带宽可能不如物理机。</li>
+      <li><strong>CPU 参与：</strong>NCCL 用主机上的代理线程驱动网络传输，T9 测试时虚机只有 4 个 vCPU，可能影响效率。现在是 8 个 vCPU，可以重测一次对比。</li>
+      <li><strong>拷贝和传输没有完全重叠。</strong></li>
+    </ul>
+    <p>要验证，可以在两台都改成 8 vCPU 之后重跑 T9 的 <code>all_reduce_perf</code>，看 busbw 有没有变化；同时在运行期间用 <code>htop</code> 看是不是有核被占满。</p>
+    <h4>对阶段 3 的影响（估算，以实测为准）</h4>
+    <table>
+      <thead><tr><th>量</th><th>数值</th><th>怎么来的</th></tr></thead>
+      <tbody>
+        <tr><td>ResNet-18 梯度大小</td><td>约 47 MB</td><td>约 1170 万参数 × 4 字节</td></tr>
+        <tr><td>同步一次梯度的时间</td><td>约 28 ms</td><td>47 MB ÷ 1.7 GB/s</td></tr>
+        <tr><td>单卡一步（bs=128）</td><td>8 vCPU 下约 15 ms；4 vCPU 下约 24 ms</td><td>128 ÷ 吞吐（8676 和 5403 img/s）</td></tr>
+        <tr><td>双节点一步的下限</td><td>约 28 ms</td><td>DDP 让通信和反向传播重叠，一步大致取两者较大值</td></tr>
+        <tr><td>估算的扩展效率</td><td>8 vCPU 约 50%；4 vCPU 约 85%</td><td>双卡吞吐 ÷ 单卡吞吐的 2 倍</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box warning"><strong>注意这个对比：</strong>4 vCPU 时单卡被 CPU 拖慢，一步更长，通信的代价被"掩盖"了，扩展效率反而显得高。所以阶段 3 之前要先把单卡基线调到 GPU 满负荷，测出来的才是通信的真实代价。这个估算很粗糙，没有考虑 NCCL 启动开销和重叠不完全的情况，要以阶段 3 的实测为准。</div>
+
+    <h3>3.3 先用最简单的方式验证通信</h3>
+    <p>环境变量沿用 T9。两台都执行：</p>
+    <pre><code>export NCCL_SOCKET_IFNAME=ens34
+export NCCL_IB_HCA=mlx5_0
+export NCCL_IB_GID_INDEX=3
+export NCCL_IB_DISABLE=0
+export NCCL_NET_GDR_LEVEL=0
+export NCCL_DEBUG=INFO
+source ~/venv/bin/activate
+cd ~/lab</code></pre>
+    <p>启动，<strong>两台各执行一条，ubuntu1 是 rank 0，先启动哪台都可以，它们会互相等待</strong>：</p>
+    <pre><code># ubuntu1
+torchrun --nnodes=2 --nproc_per_node=1 --node_rank=0 \
+  --master_addr=192.168.50.89 --master_port=29500 \
+  train_cifar.py --epochs 4 2&gt;&amp;1 | tee ~/lab/ddp_roce.log
+
+# ubuntu2
+torchrun --nnodes=2 --nproc_per_node=1 --node_rank=1 \
+  --master_addr=192.168.50.89 --master_port=29500 \
+  train_cifar.py --epochs 4 2&gt;&amp;1 | tee ~/lab/ddp_roce.log</code></pre>
+    <p>训练跑完后，在 ubuntu1 上确认 NCCL 确实用了 RoCE：</p>
+    <pre><code>grep -E 'Using network|NET/IB|NET/Socket' ~/lab/ddp_roce.log | head</code></pre>
+    <p><strong>通过标准：</strong></p>
+    <ul>
+      <li>日志里有 <code>Using network IB</code> 和 <code>mlx5_0:1/RoCE</code>；</li>
+      <li>训练正常跑完，每个 epoch 有 <code>global ... img/s</code> 输出；</li>
+      <li>没有 <code>no kernel image</code> 或 <code>NCCL error</code>。</li>
+    </ul>
+    <div class="info-box error"><strong>如果 PyTorch 自带的 NCCL 报 <code>no kernel image</code>：</strong>说明这个版本的 NCCL 不再支持 P40，要回到 0.4 换更老的 PyTorch 版本，重新验证后再来。</div>
+
+    <h3>3.4 对比实验：RoCE、TCP、Gloo</h3>
+    <p>同样的训练脚本，只改通信方式，对比每个 epoch 的全局 img/s。每组都至少跑 4 个 epoch，用后几个 epoch 的数。</p>
+    <table>
+      <thead><tr><th>组</th><th>设置（两台都要一致）</th><th>数据实际走哪里</th></tr></thead>
+      <tbody>
+        <tr><td>A. NCCL over RoCE</td><td>3.3 的默认设置</td><td>RoCE 数据网，<code>192.168.20.x</code></td></tr>
+        <tr><td>B. NCCL over TCP（同一张 25G 网卡）</td><td><code>NCCL_IB_DISABLE=1</code> 和 <code>NCCL_SOCKET_IFNAME=ens64np</code></td><td>同一张网卡，但走内核 TCP 栈，不用 RDMA</td></tr>
+        <tr><td>C. NCCL over TCP（管理网）</td><td><code>NCCL_IB_DISABLE=1</code> 和 <code>NCCL_SOCKET_IFNAME=ens34</code></td><td>VMXNET3 虚拟网卡，经过 vSwitch</td></tr>
+        <tr><td>D. Gloo</td><td>在训练命令后加 <code>--backend gloo</code>，并设置 <code>GLOO_SOCKET_IFNAME=ens34</code></td><td>Gloo 的 TCP，数据经 CPU</td></tr>
+      </tbody>
+    </table>
+    <p><code>NCCL_SOCKET_IFNAME=ens64np</code> 是前缀匹配，能同时匹配 ubuntu1 的 <code>ens64np0</code> 和 ubuntu2 的 <code>ens64np1</code>，两台网卡名不一样，所以必须用前缀（NCCL 的这个匹配规则我没有在你的环境里验证，日志里确认 <code>NET/Socket</code> 用了哪个网卡为准）。切换组别时，每台都要重新 <code>export</code>，并用 <code>env | grep NCCL</code> 检查。</p>
+
+    <h4>确认流量走的是哪条路</h4>
+    <p>训练期间，在两台上各开一个终端，看 RoCE 流量计数器是否增长：</p>
+    <pre><code>watch -n 2 "ethtool -S ens64np0 | grep -i -E 'rdma.*bytes'"    # ubuntu1
+watch -n 2 "ethtool -S ens64np1 | grep -i -E 'rdma.*bytes'"    # ubuntu2</code></pre>
+    <ul>
+      <li>A 组：RDMA 的字节计数器应该持续增长。</li>
+      <li>B 组：RDMA 计数器应该不动，而普通的 <code>rx_bytes</code> 和 <code>tx_bytes</code>（用 <code>ip -s link show ens64np0</code> 看）在增长。</li>
+      <li>C 组：数据网卡上的计数基本不动，管理网卡 <code>ens34</code> 的字节数在增长。</li>
+    </ul>
+    <div class="info-box warning"><strong>待验证：</strong>mlx5 驱动的 RDMA 字节计数器的具体名字（我印象里类似 <code>rx_vport_rdma_unicast_bytes</code>），我没有在 DOCA 3.6 上核实，先用 <code>ethtool -S ens64np0 | grep -i rdma</code> 看有哪些。</div>
+
+    <h4>怎么读结果</h4>
+    <ul>
+      <li><strong>扩展效率 = 双卡全局 img/s ÷（2 × 单卡 img/s）</strong>。接近 100% 说明通信几乎没有拖慢训练。</li>
+      <li>ResNet-18 约 1170 万个参数，梯度约 47 MB。按 NCCL 实测的 busbw 1.7 GB/s，同步一次约 28 ms；而单卡训练一步（bs=128）在 8 vCPU 下约 15 ms，4 vCPU 下约 24 ms。<strong>也就是说这个模型的通信时间已经不比计算短</strong>，双节点的扩展效率不会很高（细节见 3.2b 的估算）。我之前写"计算比通信长得多"是错的。</li>
+      <li>要让通信的占比升高，下一节会加大通信量、减小计算量。</li>
+    </ul>
+
+    <h3>3.5 让通信成为瓶颈</h3>
+    <p>两个办法，分别重跑 A 组和 B 组：</p>
+    <pre><code># 1. 减小每卡 batch，计算变少，通信占比升高
+torchrun ... train_cifar.py --epochs 4 --bs 32
+
+# 2. 换大模型，梯度更大（ResNet-50 约 2500 万参数，约 100 MB 梯度）
+torchrun ... train_cifar.py --epochs 4 --arch resnet50 --bs 32</code></pre>
+    <p><code>...</code> 部分沿用 3.3 的 <code>--nnodes</code>、<code>--node_rank</code>、<code>--master_addr</code> 等参数。ResNet-50 在 12 GB 上 <code>bs=32</code> 应该能装下，装不下就再减小。</p>
+    <p><strong>预期：</strong>通信占比越高，A 组（RoCE）和 B 组（TCP）的差距越明显。但这套环境没有 GPUDirect RDMA，GPU 数据要先经过主机内存，RoCE 的优势会被削弱；具体差距要看实测，不要事先假设。</p>
+
+    <h3>3.6 进一步的练习（可选）</h3>
+    <ul>
+      <li><strong>梯度累积</strong>：每累积 N 个 batch 才同步一次，减少通信次数。在 DDP 里要配合 <code>model.no_sync()</code> 使用，可以自己改脚本试试。</li>
+      <li><strong>看 NCCL 日志</strong>：加 <code>NCCL_DEBUG_SUBSYS=INIT,NET</code>，看它选了什么 ring、什么通道。</li>
+      <li><strong>nanoGPT 的 DDP</strong>：nanoGPT 自带 <code>torchrun</code> 的分布式训练支持，可以把 1.5 的训练改成两节点跑，对比语言模型和 CNN 的扩展性。</li>
+    </ul>
+
+    <div class="info-box success"><strong>阶段 3 完成标准：</strong>两节点 DDP 训练跑通且日志确认 <code>Using network IB</code>；A 到 D 四组的吞吐数据；扩展效率；计数器验证了流量的路径；至少完成一次"让通信成为瓶颈"的对比。</div>
+  </div>
+</section>
+
+<section class="section" id="s4">
+  <div class="section-header">阶段 4：分布式推理（llama.cpp RPC，选做）</div>
+  <div class="section-content">
+    <p>单张 P40 只有 12 GB，放不下 20 GB 左右的模型。llama.cpp 的 RPC 后端可以让一台机器作为客户端，把模型的一部分层放到另一台机器的 GPU 上，两张卡合起来跑。这是体验"层并行（pipeline）"的最简单方式。</p>
+
+    <div class="info-box warning"><strong>安全提醒：</strong><code>rpc-server</code> 没有任何认证，任何能连上端口的人都能让它在你的 GPU 上执行计算。只绑定在 RoCE 数据网（<code>192.168.20.0/24</code>，只有这两台虚机）上，不要绑 <code>0.0.0.0</code>，也不要放在家用局域网上。</div>
+
+    <h3>4.1 两台都重新编译，打开 RPC</h3>
+    <pre><code>cd ~/lab/llama.cpp
+cmake -B build \
+  -DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=61 \
+  -DGGML_CUDA_FORCE_MMQ=ON -DGGML_CUDA_F16=OFF \
+  -DCMAKE_CUDA_COMPILER=/usr/local/cuda-12.9/bin/nvcc \
+  -DLLAMA_CURL=OFF -DGGML_RPC=ON
+cmake --build build --config Release -j4
+ls build/bin | grep rpc</code></pre>
+    <p><strong>通过标准：</strong>两台的 <code>build/bin</code> 下都有 <code>rpc-server</code>。ubuntu2 也需要有 llama.cpp 源码，可以用 <code>rsync -a ~/lab/llama.cpp/ lintao@192.168.50.68:~/lab/llama.cpp/</code> 同步后再编译。</p>
+
+    <h3>4.2 启动远端，再启动客户端</h3>
+    <pre><code># ubuntu2：只监听数据网卡
+cd ~/lab/llama.cpp
+./build/bin/rpc-server -H 192.168.20.12 -p 50052
+
+# ubuntu1：作为客户端，指向 ubuntu2 的数据网地址
+./build/bin/llama-cli -m ~/models/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf \
+  -ngl 99 --rpc 192.168.20.12:50052 -n 128 -p "用一句话解释 RoCE。"</code></pre>
+    <p>启动日志里应该能看到除了本机的 CUDA 设备，还多出一个 RPC 设备，各自分到一部分层。模型文件只需要放在 ubuntu1 上，权重会通过网络传给 ubuntu2。</p>
+    <div class="info-box warning"><strong>待验证：</strong><code>rpc-server</code> 的参数（<code>-H</code>、<code>-p</code>）和客户端的 <code>--rpc</code> 参数名，是按当前 llama.cpp 的帮助写的，版本不同可能有变化，以 <code>./build/bin/rpc-server --help</code> 为准。</div>
+
+    <h3>4.3 对比实验</h3>
+    <table>
+      <thead><tr><th>组</th><th>做法</th><th>看什么</th></tr></thead>
+      <tbody>
+        <tr><td>A. 单卡基线</td><td>8B Q4 模型，只用本机 GPU（阶段 2 的结果）</td><td>tg128 tokens/s</td></tr>
+        <tr><td>B. 拆到两台</td><td>同一个 8B 模型，加 <code>--rpc</code>，层被分给两台</td><td>速度会下降多少，每次生成要走几次网络</td></tr>
+        <tr><td>C. 单卡放不下的大模型</td><td>选一个约 18 到 20 GB 的 Q4 模型（例如 30B 级），只能靠 RPC 拆到两台才能跑</td><td>能不能跑起来，速度多少</td></tr>
+        <tr><td>D. 换网络路径</td><td>在 ubuntu2 上再启动一个绑定管理网地址的 <code>rpc-server</code>，客户端改指向它，比较速度</td><td>25G 数据网和 VMXNET3 管理网对延迟的影响</td></tr>
+      </tbody>
+    </table>
+    <p>用 <code>llama-bench</code> 测速：</p>
+    <pre><code>./build/bin/llama-bench -m ~/models/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf -ngl 99 --rpc 192.168.20.12:50052 -p 512 -n 128</code></pre>
+    <p>D 组的管理网实验要临时把 <code>rpc-server</code> 绑到管理网地址，用完立刻停掉（它没有认证，家用局域网上不要长时间暴露）。</p>
+
+    <h4>确认流量走的是哪条路</h4>
+    <pre><code># 推理期间，在 ubuntu1 上
+ip -s link show ens64np0       # 看 TX/RX 字节数是否在增长
+ethtool -S ens64np0 | grep -i rdma</code></pre>
+    <p>我没有核实 llama.cpp 的 RPC 后端是否使用 RDMA；按目前资料它走的是 TCP，所以预期 RDMA 计数器不动，而 <code>ip -s link</code> 的字节数增长。以你实测的计数器为准。</p>
+
+    <div class="info-box success"><strong>阶段 4 完成标准：</strong>RPC 方式能把模型拆到两台上跑通；对比了单卡与拆分后的 tokens/s；用计数器确认了流量路径；理解了层并行的代价是网络延迟。</div>
+  </div>
+</section>
+
+<section class="section" id="s5">
+  <div class="section-header">阶段 5：平台化（选做，后续单独规划）</div>
+  <div class="section-content">
+    <p>前四个阶段完成后，如果想继续，可以往平台化方向走。工作量大，这里只列方向，实施前再单独写手册。</p>
+    <table>
+      <thead><tr><th>方向</th><th>内容</th><th>要先搞清楚的问题</th></tr></thead>
+      <tbody>
+        <tr><td>Kubernetes</td><td>第三台虚机做控制面，两台 GPU 虚机做工作节点（K3s 或 kubeadm）</td><td>ubuntu3 没有直通网卡，Pod 网络走管理网；RoCE 只在 ubuntu1 和 ubuntu2 之间</td></tr>
+        <tr><td>GPU 调度</td><td>NVIDIA device plugin，让 Pod 申请 <code>nvidia.com/gpu</code></td><td>vGPU 虚机里的 GPU Operator 需要配置许可信息，具体做法我没有核实</td></tr>
+        <tr><td>监控</td><td>Prometheus 和 Grafana，GPU 指标用 DCGM exporter</td><td>vGPU 虚机里 DCGM 能采集哪些指标有限，需要实测</td></tr>
+        <tr><td>推理服务化</td><td>用 llama-server 做 Deployment，加 Service 和 Ingress</td><td>模型文件放在哪里（hostPath 或共享存储）</td></tr>
+        <tr><td>vLLM</td><td>需要计算能力 7.5 以上的 GPU，P40 不行</td><td>要么单独买一台带 RTX 3060 或 T4 的小主机，要么放弃 vLLM</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section" id="kb">
+  <div class="section-header">知识：基本概念（科普问答）</div>
+  <div class="section-content">
+    <p>这一节整理做实验过程中问到的概念，按主题归类，不按时间。每条先讲是什么，再讲在这个实验里怎么体现。凡是我没有核实的地方都标了出来。</p>
+
+    <h3>K1 计算能力和 sm_61</h3>
+    <p><code>sm</code> 是 Streaming Multiprocessor（流多处理器），GPU 里执行计算的基本单元。<code>sm_61</code> 是「计算能力 6.1」的写法：前一位是架构大版本，后一位是小版本。<code>torch.cuda.get_device_capability(0)</code> 返回的 <code>(6, 1)</code> 就是它。P40 属于 6.x，即 Pascal 架构，和 GTX 1080 同一代。</p>
+    <table>
+      <thead><tr><th>版本</th><th>架构</th><th>代表卡</th><th>有 Tensor Core 吗</th></tr></thead>
+      <tbody>
+        <tr><td>sm_61</td><td>Pascal</td><td>Tesla P40、GTX 1080</td><td>没有</td></tr>
+        <tr><td>sm_70</td><td>Volta</td><td>Tesla V100、Titan V</td><td>有</td></tr>
+        <tr><td>sm_75</td><td>Turing</td><td>RTX 2060、Tesla T4（GTX 16 系列也是 Turing，但没有 Tensor Core）</td><td>有（GTX 16 除外）</td></tr>
+        <tr><td>sm_86</td><td>Ampere</td><td>RTX 3060</td><td>有</td></tr>
+        <tr><td>sm_90</td><td>Hopper</td><td>H100</td><td>有</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><strong>编译时</strong>：<code>nvcc -arch=sm_61</code>，或 llama.cpp 的 <code>-DCMAKE_CUDA_ARCHITECTURES=61</code>，表示为这一版本生成机器码。</li>
+      <li><strong>运行时</strong>：PyTorch 的 <code>arch list</code> 列出它预编译了哪些版本。找不到可用的代码，就报 <code>no kernel image is available</code>。</li>
+      <li><strong>为什么 arch list 里只有 sm_60，P40 仍然能跑</strong>：同一大版本里，为较低小版本编译的代码可以在较高小版本的卡上运行。所以 <code>sm_60</code> 的代码能在 <code>sm_61</code> 上跑。我最初写的「列表里必须有 sm_61」是错的，已经改了。</li>
+    </ul>
+
+    <h3>K2 Tensor Core 和选卡（vLLM、SGLang 的门槛）</h3>
+    <p>Tensor Core 是 GPU 里专门做矩阵乘加的硬件单元，从 Volta（sm_70）开始出现，消费级显卡从 Turing（RTX 20 系列）开始有。P40 没有它，所以 FP16 训练拿不到加速，这是 1.3 里 AMP 反而更慢的原因之一。</p>
+    <table>
+      <thead><tr><th>卡</th><th>计算能力</th><th>满足 vLLM（7.5 以上）</th><th>满足 SGLang（8.0 以上）</th><th>说明</th></tr></thead>
+      <tbody>
+        <tr><td>RTX 2060 12GB</td><td>sm_75</td><td>是</td><td>否</td><td>消费级里最便宜的带 Tensor Core 的卡</td></tr>
+        <tr><td>Tesla T4</td><td>sm_75</td><td>是</td><td>否</td><td>被动散热，要机箱强制风道，功耗 70 W</td></tr>
+        <tr><td><strong>RTX 3060 12GB</strong></td><td>sm_86</td><td>是</td><td>是</td><td>两个项目的交集里最便宜的选择，支持 bf16</td></tr>
+        <tr><td>Tesla P40、V100</td><td>sm_61、sm_70</td><td>否</td><td>否</td><td>P40 只能用 llama.cpp 做推理</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box warning"><strong>待核实：</strong>vLLM 的 7.5 和 SGLang 的 8.0 这两个门槛来自我的记忆，没有对照官方文档；二手价格波动大，我也没有查。买卡之前以两个项目当前版本的 README 为准。另外，我最初推荐 RTX 2060，后来发现它不满足 SGLang，所以要同时用两个项目就别选 2060。</div>
+
+    <h3>K3 FP32、FP16、算子和内核</h3>
+    <table>
+      <thead><tr><th>格式</th><th>每个数占用</th><th>有效精度（约）</th><th>数值范围（约）</th></tr></thead>
+      <tbody>
+        <tr><td>FP32（单精度）</td><td>4 字节</td><td>7 位十进制</td><td>最大约 3.4×10³⁸，深度学习默认精度</td></tr>
+        <tr><td>FP16（半精度）</td><td>2 字节</td><td>3 位十进制</td><td>最大 65504</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li>FP16 省一半存储，在有 Tensor Core 的卡上还能快很多；但范围小，梯度很小的时候会变成 0，所以混合精度训练要用 <code>GradScaler</code>：先把损失放大，反向传播后再缩回来。</li>
+      <li>TFLOPS 是每秒万亿次浮点运算。<code>8.83 TFLOPS</code> 指每秒做 8.83 万亿次 FP32 运算。</li>
+      <li><strong>算子（operator）</strong>是神经网络里的一个基本数学运算，例如矩阵乘、卷积、ReLU、softmax。一个模型就是很多算子按顺序组合，训练的每一步是前向按顺序算一遍，反向再按相反顺序算一遍梯度。</li>
+      <li><strong>内核（kernel）</strong>是算子在 GPU 上的具体实现，一段在成千上万个线程上并行执行的代码，针对不同架构编译。这里的「内核」和 Linux 内核不是一回事。</li>
+      <li>这就是 <code>arch list</code> 重要的原因：某个算子没有适合这块卡的内核，调用时就报 <code>no kernel image is available</code>。<code>check_kernels.py</code> 测的就是几个关键算子。</li>
+    </ul>
+
+    <h3>K4 「matmul ok: (4096, 4096)」怎么解读</h3>
+    <ul>
+      <li>意思是 GPU 上的矩阵乘跑完了，没有报错。<code>(4096, 4096)</code> 是结果的形状，不是性能数字，也不能证明结果数值正确：两个 n×n 的矩阵相乘，结果必然是 n×n。</li>
+      <li>GPU 计算是异步的，<code>x @ x</code> 返回时可能还没算完。<code>torch.cuda.synchronize()</code> 等它真正结束，这样出错（比如没有可用内核）会在这里暴露，而不是在之后某个不相关的地方。</li>
+      <li>它说明 PyTorch 找到了能在这块卡上运行的 cuBLAS 内核。速度要看 <code>bench_matmul.py</code> 的 TFLOPS。</li>
+      <li>想更严格，可以把 GPU 结果和 CPU 结果比较最大绝对误差，误差应很小。我还没有把这个检查加进脚本。</li>
+      <li><strong>为什么是 4096：</strong>只是脚本里随手选的矩阵边长，没有特殊含义。够大，GPU 才会真正忙起来（太小的话，启动内核的固定开销会盖过计算）；够小，占用很少（FP32 下一个 4096×4096 矩阵 = 4096² × 4 字节 = 64 MiB）；又是 2 的幂（2¹²），GPU 按固定大小的小块切分计算，边长是 2 的幂或 8、64 的倍数时通常更容易吃满硬件（这一条是经验推测，没有专门验证）。<code>bench_matmul.py</code> 也用 n=4096：一次矩阵乘约 2n³ ≈ 1.37 × 10¹¹ 次浮点运算，FP32 每次 15.6 ms，算力 ≈ 1.37 × 10¹¹ ÷ 0.0156 s ≈ 8.83 TFLOPS，与实测一致。</li>
+      <li><strong>同一份输出里的 <code>nccl: (2, 29, 3)</code></strong> 是 PyTorch 自带的 NCCL 版本 2.29.3，和 4096 无关；它不是系统里 apt 装的 2.32.7（nccl-tests 在用）。它只是版本号，不代表多卡通信已经测过。</li>
+    </ul>
+
+    <h3>K5 四个脚本分别干什么</h3>
+    <table>
+      <thead><tr><th>脚本</th><th>回答的问题</th><th>做了什么</th><th>通过标准</th></tr></thead>
+      <tbody>
+        <tr><td><code>check_torch.py</code></td><td>PyTorch 能不能看见这张卡</td><td>版本、<code>is_available</code>、设备名和计算能力、arch list、NCCL 版本、一次 4096×4096 矩阵乘</td><td><code>available: True</code>，设备正确，<code>matmul ok</code></td></tr>
+        <tr><td><code>check_kernels.py</code></td><td>训练要用的算子通不通</td><td>卷积加反向传播、FP16 矩阵乘、cuDNN 版本</td><td>没有 <code>no kernel image</code></td></tr>
+        <tr><td><code>bench_matmul.py</code></td><td>纯算力有多少</td><td>预热 3 次，计时 20 次，按 2n³ 换算 TFLOPS</td><td>FP32 约 8.83，FP16 约 10.05</td></tr>
+        <tr><td><code>train_cifar.py</code></td><td>真实训练的吞吐和显存</td><td>CIFAR-10 加 ResNet，单卡和 DDP 共用，每个 epoch 打印 loss、img/s、峰值显存</td><td>第 1 个 epoch 以后的 img/s 作为基线</td></tr>
+      </tbody>
+    </table>
+    <p>前三个是「体检」，最后一个是「实战基线」。第 0 个 epoch 含 cuDNN 预热，偏慢，以后面的 epoch 为准。</p>
+
+    <h3>K6 显存花在哪里，以及 cuDNN、工作区、benchmark、启发式</h3>
+    <table>
+      <thead><tr><th>概念</th><th>是什么</th><th>在本实验里的表现</th></tr></thead>
+      <tbody>
+        <tr><td><strong>cuDNN</strong></td><td>CUDA Deep Neural Network library，NVIDIA 的深度学习底层库，提供卷积、池化、归一化等的优化实现。PyTorch 的 <code>Conv2d</code> 调用的就是它</td><td>版本 9.10.2（<code>check_kernels.py</code> 输出 <code>91002</code>）</td></tr>
+        <tr><td><strong>算法 / 引擎</strong></td><td>同一个卷积有多种实现方式（隐式 GEMM、FFT、Winograd 等），速度和所需内存不同。cuDNN 9 的新接口里叫「引擎」，用编号标识</td><td>日志里能看到 <code>CUDNN_BACKEND_*</code> 调用，说明 PyTorch 走的是新接口</td></tr>
+        <tr><td><strong>工作区（workspace）</strong></td><td>某些算法计算时额外需要的临时缓冲区，通常越快的算法需要越大。临时使用，算完还给 PyTorch 缓存</td><td>试算法阶段出现约 4.4 GiB 的峰值，稳态几乎没有</td></tr>
+        <tr><td><strong>benchmark</strong></td><td><code>torch.backends.cudnn.benchmark</code>。<code>True</code>：每种新形状都把候选算法试一遍、计时，选最快的并记住；<code>False</code>：不试，让 cuDNN 用启发式直接给一个</td><td>开：预热期峰值 5.19 GiB；关：0.38 GiB</td></tr>
+        <tr><td><strong>启发式（heuristic）</strong></td><td>不穷举、不实测，凭一套经验规则快速给出「通常够好」的答案，不保证最优。cuDNN 的规则会根据输入尺寸、通道数、卷积核大小、精度和 GPU 型号给候选排序，取最前面的。类比：不把所有路线都走一遍，而是按「优先走大路」之类的经验选一条</td><td>benchmark 关闭时，日志里出现 68 次 <code>ENGINEHEUR</code>，对应 68 个卷积计划</td></tr>
+      </tbody>
+    </table>
+    <p><strong>训练时显存的构成：</strong></p>
+    <table>
+      <thead><tr><th>部分</th><th>大小</th><th>本实验（ResNet-50，32×32 输入）</th></tr></thead>
+      <tbody>
+        <tr><td>参数、梯度、优化器状态</td><td>固定，随模型大小</td><td>约 0.3 GiB（约 23.5M 参数 × 12 字节）</td></tr>
+        <tr><td>激活</td><td>随 batch 线性增长</td><td>FP32 约每样本 0.9 MiB，AMP 约 0.5 MiB（粗估）</td></tr>
+        <tr><td>cuDNN 工作区</td><td>取决于选中的算法</td><td>试算法时约 4.4 GiB，稳态可忽略</td></tr>
+        <tr><td>CUDA 上下文和缓存</td><td>脚本报的数里没有，<code>nvidia-smi</code> 里有</td><td>没有实测</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box success"><strong>要点：</strong>
+      <ul>
+        <li>「显存大头是 cuDNN 工作区」只在这个小实验的预热阶段成立。稳态时 ResNet-50 只占 0.38 GiB。换成 224×224 或更大的模型，激活才是主体。</li>
+        <li><code>benchmark</code> 是选算法方式的开关，不是工作区的开关。工作区大小由选中的算法决定，不能单独关掉。</li>
+        <li>要提速就保持 <code>benchmark = True</code>（输入形状固定时）；只有显存紧张，或输入形状经常变化（每变一次就重试一遍）时才关。</li>
+        <li>benchmark 开和关时的吞吐差异（比如 bs=128 的 FP32：2817 对 1195）目前不能下定论，两组数据都只跑了 1 个 epoch，详见 1.4。</li>
+      </ul>
+    </div>
+
+    <h3>K7 GB 和 GiB</h3>
+    <ul>
+      <li>1 GB = 10⁹ 字节（十进制）；1 GiB = 2³⁰ 字节（二进制），约 1.074×10⁹ 字节。所以 12 GB ≈ 11.18 GiB。</li>
+      <li>P40-12Q 的显存配置是 <code>fbSizeMB = 12288</code>，即 12288 MiB = 12 GiB。本手册里「12 GB」指的都是它，严格应写 12 GiB。</li>
+      <li><code>nvidia-smi</code> 显示的总量会略小于 12 GiB，因为 vGPU 预留了一部分帧缓冲。</li>
+    </ul>
+
+    <h3>K8 带宽数字：ib_write_bw 和 NCCL busbw</h3>
+    <p>详细换算见 <a href="#s3">阶段 3</a> 的 3.2b。简要版：25 Gb/s 的链路换成字节是约 3.125 GB/s；<code>ib_write_bw</code> 测得 24.46 Gb/s（约 3.06 GB/s），已接近线速的 98%；NCCL 的 busbw 约 1.7 GB/s（约 13.6 Gb/s），是线速的 56% 左右。两个数字单位不同（比特对字节），而且 NCCL 多了一层软件，所以更低是正常的。2 个 rank 时 busbw 等于 algbw，可以直接和链路速率比较。</p>
+
+    <h3>K9 我们修正过的错误认识</h3>
+    <table>
+      <thead><tr><th>原来的说法</th><th>实际情况</th></tr></thead>
+      <tbody>
+        <tr><td>arch list 里必须有 sm_61</td><td>有 sm_60 就能跑（同一大版本向上兼容）</td></tr>
+        <tr><td>P40 上 FP16 会慢很多</td><td>纯矩阵乘 FP16（10.06 TFLOPS）略快于 FP32（8.83）；但训练开 AMP 反而更慢，因为没有 Tensor Core，还多了类型转换和 GradScaler 的开销</td></tr>
+        <tr><td>ResNet-18 计算时间比梯度同步长</td><td>反过来：同步约 28 ms，单步计算约 15 ms，所以 DDP 扩展效率估计只有约 50%（估算，阶段 3 实测）</td></tr>
+        <tr><td>显存大头不是参数和激活，而是别的东西</td><td>方向对，但当时只是推测；实验后确认是 cuDNN benchmark 试算法时的临时工作区，且只在预热阶段</td></tr>
+        <tr><td>GPU 上 dmon 的 <code>fb</code> 列能看显存</td><td>vGPU 下这一列不可靠，用脚本的 <code>peak mem</code> 或 <code>nvidia-smi</code></td></tr>
+      </tbody>
+    </table>
+
+    <h3>K10 为什么这套环境没有 GPUDirect RDMA（GDR）</h3>
+    <p><strong>GDR 是什么：</strong>GPUDirect RDMA 让网卡直接读写 GPU 显存，数据不用先拷到主机内存。没有它，发送方是「GPU 显存 → 主机内存 → 网卡」，接收方反过来，多两次拷贝，还要 CPU 上的代理线程参与。</p>
+    <p><strong>原因：</strong></p>
+    <ol>
+      <li><strong>vGPU 的产品限制（主因）。</strong>我最初查 NVIDIA 文档时的结论是：vGPU 上的 GPUDirect RDMA 只支持 SR-IOV 型的 GPU（较新的架构），P40 的 vGPU 是时间片分时方式，不在支持范围里。这是产品能力，不是配置能调出来的。这份文档我现在没有重新核对，查文档时的链接在当时的对话里。</li>
+      <li><strong>拓扑条件也不满足。</strong>GDR 要求网卡和 GPU 在 PCIe 上足够近、IOMMU 配置合适。本实验里 <code>nvidia-smi topo -m</code> 显示 GPU0 与 NIC0 是 <code>PHB</code>（要经过主桥），NCCL 的拓扑 XML 里 GPU 和网卡都是 <code>gdr="0"</code>。</li>
+    </ol>
+    <p><strong>证据：</strong>NCCL 日志里 <code>GPU Direct RDMA Disabled</code>，拓扑文件里 <code>gdr=0</code>；我们在 T9 里还手动设了 <code>NCCL_NET_GDR_LEVEL=0</code>（0 表示任何距离都不用 GDR）。</p>
+    <div class="info-box warning"><strong>尚未验证：</strong>如果把整块 P40 以直通（不是 vGPU）方式给一台虚机，理论上 GDR 的限制可能就不存在了，因为 Tesla 系列卡本身支持 GDR；但这需要网卡和 GPU 的拓扑、<code>nvidia-peermem</code> 模块等都配合，我没有在这个环境里试过。另外，为什么 vGPU 的内存访问路径做不了 GDR，我的解释是「虚拟显存由宿主机的 vGPU 管理器介入，网卡的 DMA 无法直接指向它」，这是我的推测，不是文档原文。</div>
+
+    <h3>K11 HBM、NVLink、GDR 的关系：数据走的是哪一段路</h3>
+    <p>三者不是同类东西，而是数据路径上的三段。可以按「离计算核心由近到远」来理解：</p>
+    <table>
+      <thead><tr><th>范围</th><th>技术</th><th>连接的是</th><th>带宽量级（从记忆，未核对）</th></tr></thead>
+      <tbody>
+        <tr><td>GPU 内部</td><td><strong>HBM</strong>（High Bandwidth Memory，高带宽内存）</td><td>GPU 计算核心 ↔ 它自己的显存。把 DRAM 芯片堆叠起来，紧挨着 GPU 芯片封装，所以带宽极高</td><td>A100 约 1.5 到 2 TB/s；H100 约 3 TB/s 以上。P40 用的是 GDDR5，约 346 GB/s</td></tr>
+        <tr><td>同一台机器内，GPU 之间</td><td><strong>NVLink</strong>（多卡再通过 NVSwitch 全连接）</td><td>GPU ↔ GPU。没有 NVLink 时只能走 PCIe</td><td>A100 每卡总计约 600 GB/s，H100 约 900 GB/s；PCIe 4.0 x16 单向约 32 GB/s</td></tr>
+        <tr><td>GPU 和网络之间</td><td><strong>GPUDirect RDMA（GDR）</strong></td><td>网卡 ↔ GPU 显存，直接走 PCIe，不经主机内存。这是跨机器通信的 GPU 端出口</td><td>受 PCIe 和网卡限制；本实验网卡 25 Gb/s，约 3.1 GB/s</td></tr>
+      </tbody>
+    </table>
+    <svg viewBox="0 0 960 420" style="width:100%;max-width:960px;height:auto;display:block;margin:12px 0;background:#fff;border:1px solid #e2e8f0;border-radius:8px" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Arial,sans-serif" role="img"><defs><marker id="aP" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#8B5CF6"/></marker><marker id="aR" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#EF4444"/></marker></defs><text x="20" y="22" font-size="14" text-anchor="start" fill="#0F1729" font-weight="600">A. 理想的 GPU 服务器：HBM + NVLink + GDR，显存数据全程不经主机内存</text><rect x="20" y="36" width="430" height="150" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4"/><text x="30" y="54" font-size="11" text-anchor="start" fill="#64748B" font-weight="400">服务器 1</text><rect x="510" y="36" width="430" height="150" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4"/><text x="520" y="54" font-size="11" text-anchor="start" fill="#64748B" font-weight="400">服务器 2</text><rect x="35" y="80" width="90" height="44" rx="6" fill="#3070E7"/><text x="80.0" y="106.0" font-size="12" text-anchor="middle" fill="#fff" font-weight="400">GPU0</text><rect x="35" y="128" width="90" height="36" rx="6" fill="#16BDEB"/><text x="80.0" y="150.0" font-size="11" text-anchor="middle" fill="#fff" font-weight="400">HBM 显存</text><rect x="185" y="80" width="90" height="44" rx="6" fill="#3070E7"/><text x="230.0" y="106.0" font-size="12" text-anchor="middle" fill="#fff" font-weight="400">GPU1</text><rect x="185" y="128" width="90" height="36" rx="6" fill="#16BDEB"/><text x="230.0" y="150.0" font-size="11" text-anchor="middle" fill="#fff" font-weight="400">HBM 显存</text><line x1="125" y1="102" x2="185" y2="102" stroke="#22C55E" stroke-width="6"/><text x="155" y="74" font-size="11" text-anchor="middle" fill="#22C55E" font-weight="600">NVLink</text><rect x="360" y="80" width="80" height="44" rx="6" fill="#F59E0B"/><text x="400.0" y="106.0" font-size="12" text-anchor="middle" fill="#fff" font-weight="400">网卡</text><line x1="275" y1="102" x2="358" y2="102" stroke="#8B5CF6" stroke-width="4" marker-end="url(#aP)"/><text x="317" y="92" font-size="11" text-anchor="middle" fill="#8B5CF6" font-weight="600">GDR</text><line x1="440" y1="102" x2="530" y2="102" stroke="#64748B" stroke-width="5"/><text x="480" y="92" font-size="10" text-anchor="middle" fill="#64748B" font-weight="400">IB / RoCE</text><rect x="530" y="80" width="80" height="44" rx="6" fill="#F59E0B"/><text x="570.0" y="106.0" font-size="12" text-anchor="middle" fill="#fff" font-weight="400">网卡</text><line x1="610" y1="102" x2="683" y2="102" stroke="#8B5CF6" stroke-width="4" marker-end="url(#aP)"/><text x="647" y="92" font-size="11" text-anchor="middle" fill="#8B5CF6" font-weight="600">GDR</text><rect x="685" y="80" width="90" height="44" rx="6" fill="#3070E7"/><text x="730.0" y="106.0" font-size="12" text-anchor="middle" fill="#fff" font-weight="400">GPU</text><rect x="685" y="128" width="90" height="36" rx="6" fill="#16BDEB"/><text x="730.0" y="150.0" font-size="11" text-anchor="middle" fill="#fff" font-weight="400">HBM 显存</text><text x="30" y="179" font-size="11" text-anchor="start" fill="#0F1729" font-weight="400">机内 GPU 之间走 NVLink；GPU 显存到网卡直接 DMA</text><text x="20" y="222" font-size="14" text-anchor="start" fill="#0F1729" font-weight="600">B. 本实验：GDDR5 显存，无 NVLink，无 GDR，数据要经主机内存中转</text><rect x="20" y="236" width="430" height="170" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4"/><text x="30" y="254" font-size="11" text-anchor="start" fill="#64748B" font-weight="400">虚机 ubuntu1</text><rect x="510" y="236" width="430" height="170" rx="6" fill="#f1f5f9" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4"/><text x="520" y="254" font-size="11" text-anchor="start" fill="#64748B" font-weight="400">虚机 ubuntu2</text><rect x="35" y="280" width="90" height="44" rx="6" fill="#3070E7"/><text x="80.0" y="306.0" font-size="12" text-anchor="middle" fill="#fff" font-weight="400">P40</text><rect x="35" y="328" width="90" height="36" rx="6" fill="#16BDEB"/><text x="80.0" y="350.0" font-size="11" text-anchor="middle" fill="#fff" font-weight="400">GDDR5 显存</text><rect x="185" y="280" width="90" height="44" rx="6" fill="#64748B"/><text x="230.0" y="306.0" font-size="12" text-anchor="middle" fill="#fff" font-weight="400">主机内存</text><rect x="360" y="280" width="80" height="44" rx="6" fill="#F59E0B"/><text x="400.0" y="306.0" font-size="12" text-anchor="middle" fill="#fff" font-weight="400">网卡</text><line x1="125" y1="302" x2="183" y2="302" stroke="#EF4444" stroke-width="3" marker-end="url(#aR)"/><text x="155" y="290" font-size="11" text-anchor="middle" fill="#EF4444" font-weight="600">拷贝①</text><line x1="275" y1="302" x2="358" y2="302" stroke="#EF4444" stroke-width="3" marker-end="url(#aR)"/><text x="317" y="290" font-size="11" text-anchor="middle" fill="#EF4444" font-weight="600">拷贝②</text><line x1="440" y1="302" x2="530" y2="302" stroke="#64748B" stroke-width="5"/><text x="480" y="292" font-size="10" text-anchor="middle" fill="#64748B" font-weight="400">RoCE 25G</text><rect x="530" y="280" width="80" height="44" rx="6" fill="#F59E0B"/><text x="570.0" y="306.0" font-size="12" text-anchor="middle" fill="#fff" font-weight="400">网卡</text><line x1="610" y1="302" x2="658" y2="302" stroke="#EF4444" stroke-width="3" marker-end="url(#aR)"/><text x="634" y="290" font-size="11" text-anchor="middle" fill="#EF4444" font-weight="600">拷贝③</text><rect x="660" y="280" width="90" height="44" rx="6" fill="#64748B"/><text x="705.0" y="306.0" font-size="12" text-anchor="middle" fill="#fff" font-weight="400">主机内存</text><line x1="750" y1="302" x2="798" y2="302" stroke="#EF4444" stroke-width="3" marker-end="url(#aR)"/><text x="774" y="290" font-size="11" text-anchor="middle" fill="#EF4444" font-weight="600">拷贝④</text><rect x="800" y="280" width="90" height="44" rx="6" fill="#3070E7"/><text x="845.0" y="306.0" font-size="12" text-anchor="middle" fill="#fff" font-weight="400">P40</text><rect x="800" y="328" width="90" height="36" rx="6" fill="#16BDEB"/><text x="845.0" y="350.0" font-size="11" text-anchor="middle" fill="#fff" font-weight="400">GDDR5 显存</text><text x="30" y="396" font-size="11" text-anchor="start" fill="#0F1729" font-weight="400">每次跨设备多一次拷贝，NCCL 用主机内存里的 pinned 缓冲区中转</text></svg>
+    <p><strong>图示：</strong>上图 A 是带 NVLink 和 GDR 的理想服务器（绿色是 NVLink，紫色是 GDR），下图 B 是我们的实验环境（红色箭头是每一次额外的拷贝）。</p>
+    <ul>
+      <li><strong>HBM 只是显存的类型</strong>，决定 GPU 读写自己显存有多快，和 NVLink、GDR 没有直接依赖。但 HBM 的带宽比后两者高一到两个数量级，所以通信永远是瓶颈，要尽量减少通信，或用更快的路径。</li>
+      <li><strong>NVLink 和 GDR 解决的是不同方向的绕路问题。</strong>NVLink 让机内 GPU 间传输不走 PCIe 和 CPU；GDR 让 GPU 数据到网卡不绕主机内存。两者经常同时用：8 卡机内用 NVLink，跨机用 GDR 加 InfiniBand 或 RoCE。</li>
+      <li>NVIDIA 把这类技术统称 GPUDirect 家族：P2P（GPU 对 GPU，走 NVLink 或 PCIe）、RDMA（GPU 对网卡）、Storage（GPU 对 NVMe）。</li>
+      <li><strong>落到我们的实验：</strong>每台虚机只有 1 块 P40（GDDR5，不是 HBM），没有 NVLink（我印象里 P40 不支持 NVLink），没有 GDR。所以 NCCL 的数据路径是「GPU 显存 → PCIe → 主机内存 → 网卡 → 网线 → 对端」，每段都慢，NCCL busbw 只有线速的约 56%，是意料之中的。</li>
+    </ul>
+
+    <h3>K12 NCCL 拓扑的各种类型</h3>
+    <p>「拓扑」在 NCCL 里有两层意思：硬件上设备怎么连（决定能走什么路径），以及通信时数据按什么形状流动（算法）。</p>
+    <h4>第一层：硬件连接类型（<code>nvidia-smi topo -m</code> 里的缩写）</h4>
+    <table>
+      <thead><tr><th>缩写</th><th>含义</th><th>远近</th></tr></thead>
+      <tbody>
+        <tr><td><code>X</code></td><td>自己</td><td>—</td></tr>
+        <tr><td><code>NV#</code></td><td>通过 # 条 NVLink 直连</td><td>最近、最快</td></tr>
+        <tr><td><code>PIX</code></td><td>最多经过一个 PCIe 桥</td><td>很近</td></tr>
+        <tr><td><code>PXB</code></td><td>经过多个 PCIe 桥，但不经过主桥</td><td>较近</td></tr>
+        <tr><td><code>PHB</code></td><td>经过 CPU 的 PCIe 主桥（host bridge）</td><td>中等。本实验 GPU 与网卡是这一档</td></tr>
+        <tr><td><code>NODE</code></td><td>同一个 NUMA 节点内，经过多个主桥</td><td>较远</td></tr>
+        <tr><td><code>SYS</code></td><td>跨 NUMA 节点，要经过 CPU 之间的互连（如 QPI、UPI）</td><td>最远</td></tr>
+      </tbody>
+    </table>
+    <svg viewBox="0 0 960 440" style="width:100%;max-width:960px;height:auto;display:block;margin:12px 0;background:#fff;border:1px solid #e2e8f0;border-radius:8px" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Arial,sans-serif" role="img"><defs></defs><rect x="20" y="20" width="640" height="400" rx="6" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4"/><text x="32" y="40" font-size="12" text-anchor="start" fill="#64748B" font-weight="600">NUMA 节点 0</text><rect x="680" y="20" width="260" height="400" rx="6" fill="#f8fafc" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="5 4"/><text x="692" y="40" font-size="12" text-anchor="start" fill="#64748B" font-weight="600">NUMA 节点 1</text><rect x="250" y="48" width="140" height="34" rx="6" fill="#0F1729"/><text x="320.0" y="69.0" font-size="12" text-anchor="middle" fill="#fff" font-weight="400">CPU0 + PCIe 主桥</text><rect x="750" y="48" width="140" height="34" rx="6" fill="#0F1729"/><text x="820.0" y="69.0" font-size="12" text-anchor="middle" fill="#fff" font-weight="400">CPU1 + PCIe 主桥</text><line x1="390" y1="65" x2="750" y2="65" stroke="#EF4444" stroke-width="3" stroke-dasharray="6 4"/><text x="570" y="57" font-size="11" text-anchor="middle" fill="#EF4444" font-weight="600">CPU 互连 UPI / QPI</text><rect x="250" y="130" width="140" height="34" rx="6" fill="#64748B"/><text x="320.0" y="151.0" font-size="11" text-anchor="middle" fill="#fff" font-weight="400">上游 PCIe 交换机</text><line x1="320" y1="82" x2="320" y2="130" stroke="#94a3b8" stroke-width="2"/><rect x="470" y="130" width="90" height="34" rx="6" fill="#F59E0B"/><text x="515.0" y="151.0" font-size="12" text-anchor="middle" fill="#fff" font-weight="400">NIC1</text><line x1="370" y1="82" x2="515" y2="130" stroke="#94a3b8" stroke-width="2"/><rect x="110" y="215" width="140" height="34" rx="6" fill="#64748B"/><text x="180.0" y="236.0" font-size="11" text-anchor="middle" fill="#fff" font-weight="400">PCIe 交换机 X</text><rect x="390" y="215" width="140" height="34" rx="6" fill="#64748B"/><text x="460.0" y="236.0" font-size="11" text-anchor="middle" fill="#fff" font-weight="400">PCIe 交换机 Y</text><line x1="290" y1="164" x2="180" y2="215" stroke="#94a3b8" stroke-width="2"/><line x1="350" y1="164" x2="460" y2="215" stroke="#94a3b8" stroke-width="2"/><rect x="50" y="300" width="80" height="36" rx="6" fill="#3070E7"/><text x="90.0" y="322.0" font-size="12" text-anchor="middle" fill="#fff" font-weight="400">GPU0</text><rect x="160" y="300" width="80" height="36" rx="6" fill="#3070E7"/><text x="200.0" y="322.0" font-size="12" text-anchor="middle" fill="#fff" font-weight="400">GPU1</text><line x1="180" y1="249" x2="90" y2="300" stroke="#94a3b8" stroke-width="2"/><line x1="180" y1="249" x2="200" y2="300" stroke="#94a3b8" stroke-width="2"/><rect x="350" y="300" width="80" height="36" rx="6" fill="#3070E7"/><text x="390.0" y="322.0" font-size="12" text-anchor="middle" fill="#fff" font-weight="400">GPU2</text><rect x="470" y="300" width="80" height="36" rx="6" fill="#F59E0B"/><text x="510.0" y="322.0" font-size="12" text-anchor="middle" fill="#fff" font-weight="400">NIC0</text><line x1="460" y1="249" x2="390" y2="300" stroke="#94a3b8" stroke-width="2"/><line x1="460" y1="249" x2="510" y2="300" stroke="#94a3b8" stroke-width="2"/><rect x="780" y="330" width="80" height="36" rx="6" fill="#3070E7"/><text x="820.0" y="352.0" font-size="12" text-anchor="middle" fill="#fff" font-weight="400">GPU3</text><line x1="820" y1="82" x2="820" y2="330" stroke="#94a3b8" stroke-width="2"/><path d="M90 336 V352 H200 V336" fill="none" stroke="#22C55E" stroke-width="3"/><text x="145" y="348" font-size="11" text-anchor="middle" fill="#22C55E" font-weight="700">PIX</text><path d="M390 336 V352 H510 V336" fill="none" stroke="#22C55E" stroke-width="3"/><text x="450" y="348" font-size="11" text-anchor="middle" fill="#22C55E" font-weight="700">PIX</text><path d="M70 336 V382 H370 V336" fill="none" stroke="#F59E0B" stroke-width="3"/><text x="220" y="377" font-size="11" text-anchor="middle" fill="#F59E0B" font-weight="700">PXB</text><text x="695" y="112" font-size="12" text-anchor="start" fill="#0F1729" font-weight="700">示例（以 GPU0 为起点）</text><text x="695" y="136" font-size="12" text-anchor="start" fill="#22C55E" font-weight="600">GPU0 ↔ GPU1：PIX</text><text x="695" y="156" font-size="12" text-anchor="start" fill="#F59E0B" font-weight="600">GPU0 ↔ GPU2：PXB</text><text x="695" y="176" font-size="12" text-anchor="start" fill="#8B5CF6" font-weight="600">GPU0 ↔ NIC1：PHB</text><text x="695" y="196" font-size="12" text-anchor="start" fill="#EF4444" font-weight="600">GPU0 ↔ GPU3：SYS</text><text x="695" y="216" font-size="12" text-anchor="start" fill="#22C55E" font-weight="600">GPU2 ↔ NIC0：PIX</text><text x="695" y="258" font-size="11" text-anchor="start" fill="#0F1729" font-weight="600">本实验：GPU 与网卡为 PHB</text><text x="695" y="278" font-size="11" text-anchor="start" fill="#64748B" font-weight="400">NODE：同 NUMA 内经多个主桥，</text><text x="695" y="294" font-size="11" text-anchor="start" fill="#64748B" font-weight="400">本图没有画。</text></svg>
+    <p><strong>图示：</strong>方框是设备，线是 PCIe 连接；彩色弧线标出几对设备之间的连接类型。<code>PIX</code> 只经过一个交换机，<code>PXB</code> 经过多个交换机但不经过主桥，<code>PHB</code> 要经过 CPU 的 PCIe 主桥，<code>SYS</code> 要跨 NUMA。距离越远，P2P 和 GDR 越不划算，甚至被禁用。</p>
+    <p>NCCL 内部用类似的路径类型（<code>LOC</code>、<code>NVL</code>、<code>PIX</code>、<code>PXB</code>、<code>PHB</code>、<code>SYS</code>，加上走网络的 <code>NET</code>）来判断两个设备之间能不能用 P2P 或 GDR。环境变量 <code>NCCL_P2P_LEVEL</code>、<code>NCCL_NET_GDR_LEVEL</code> 的取值就是这些类型：允许使用的最远距离，距离更远就禁用。常见的整机形态有：单个 PCIe 交换机下挂多卡；双路 CPU 的 NUMA 机器；带 NVLink 的机器（V100 的 DGX 用「混合立方网格」，A100 和 H100 的 DGX 通过 NVSwitch 做 8 卡全连接）。</p>
+    <h4>第二层：通信算法与拓扑</h4>
+    <table>
+      <thead><tr><th>类型</th><th>形状</th><th>特点</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Ring（环）</strong></td><td>所有 rank 连成一个环，数据绕环传递</td><td>带宽利用率高，对大消息最优；延迟随 rank 数线性增长</td></tr>
+        <tr><td><strong>Tree（树，双二叉树）</strong></td><td>rank 组成树，数据沿树汇聚再广播</td><td>延迟低，适合多节点、中小消息</td></tr>
+        <tr><td><strong>NVLS</strong>（NVLink SHARP）</td><td>利用 NVSwitch 的硬件归约</td><td>要有 NVSwitch 的机器，我们的环境用不上</td></tr>
+        <tr><td><strong>CollNet</strong></td><td>利用网络交换机的在网计算（SHARP）</td><td>需要支持的交换机，我们用不上</td></tr>
+        <tr><td><strong>PAT</strong></td><td>较新版本里针对「每节点 1 块 GPU」的 AllGather 和 ReduceScatter 的算法</td><td>这一项我没有核实具体版本和适用条件</td></tr>
+      </tbody>
+    </table>
+    <svg viewBox="0 0 960 440" style="width:100%;max-width:960px;height:auto;display:block;margin:12px 0;background:#fff;border:1px solid #e2e8f0;border-radius:8px" font-family="-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Arial,sans-serif" role="img"><defs><marker id="aB" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#3070E7"/></marker></defs><text x="170" y="26" font-size="14" text-anchor="middle" fill="#0F1729" font-weight="600">Ring（环）：8 个 rank</text><line x1="187.6" y1="77.3" x2="223.9" y2="92.3" stroke="#3070E7" stroke-width="2.5" marker-end="url(#aB)"/><line x1="251.5" y1="118.3" x2="266.6" y2="154.7" stroke="#3070E7" stroke-width="2.5" marker-end="url(#aB)"/><line x1="267.7" y1="192.6" x2="252.7" y2="228.9" stroke="#3070E7" stroke-width="2.5" marker-end="url(#aB)"/><line x1="226.7" y1="256.5" x2="190.3" y2="271.6" stroke="#3070E7" stroke-width="2.5" marker-end="url(#aB)"/><line x1="152.4" y1="272.7" x2="116.1" y2="257.7" stroke="#3070E7" stroke-width="2.5" marker-end="url(#aB)"/><line x1="88.5" y1="231.7" x2="73.4" y2="195.3" stroke="#3070E7" stroke-width="2.5" marker-end="url(#aB)"/><line x1="72.3" y1="157.4" x2="87.3" y2="121.1" stroke="#3070E7" stroke-width="2.5" marker-end="url(#aB)"/><line x1="113.3" y1="93.5" x2="149.7" y2="78.4" stroke="#3070E7" stroke-width="2.5" marker-end="url(#aB)"/><circle cx="170.0" cy="70.0" r="18" fill="#3070E7"/><text x="170.0" y="74.0" font-size="13" text-anchor="middle" fill="#fff" font-weight="400">0</text><circle cx="244.2" cy="100.8" r="18" fill="#3070E7"/><text x="244.2" y="104.8" font-size="13" text-anchor="middle" fill="#fff" font-weight="400">1</text><circle cx="275.0" cy="175.0" r="18" fill="#3070E7"/><text x="275.0" y="179.0" font-size="13" text-anchor="middle" fill="#fff" font-weight="400">2</text><circle cx="244.2" cy="249.2" r="18" fill="#3070E7"/><text x="244.2" y="253.2" font-size="13" text-anchor="middle" fill="#fff" font-weight="400">3</text><circle cx="170.0" cy="280.0" r="18" fill="#3070E7"/><text x="170.0" y="284.0" font-size="13" text-anchor="middle" fill="#fff" font-weight="400">4</text><circle cx="95.8" cy="249.2" r="18" fill="#3070E7"/><text x="95.8" y="253.2" font-size="13" text-anchor="middle" fill="#fff" font-weight="400">5</text><circle cx="65.0" cy="175.0" r="18" fill="#3070E7"/><text x="65.0" y="179.0" font-size="13" text-anchor="middle" fill="#fff" font-weight="400">6</text><circle cx="95.8" cy="100.8" r="18" fill="#3070E7"/><text x="95.8" y="104.8" font-size="13" text-anchor="middle" fill="#fff" font-weight="400">7</text><text x="170" y="173" font-size="11" text-anchor="middle" fill="#64748B" font-weight="400">数据依次传给</text><text x="170" y="189" font-size="11" text-anchor="middle" fill="#64748B" font-weight="400">下一个 rank</text><text x="690" y="26" font-size="14" text-anchor="middle" fill="#0F1729" font-weight="600">Tree（树）：汇聚再广播</text><line x1="690" y1="70" x2="590" y2="140" stroke="#16BDEB" stroke-width="2.5"/><line x1="690" y1="70" x2="790" y2="140" stroke="#16BDEB" stroke-width="2.5"/><line x1="590" y1="140" x2="540" y2="210" stroke="#16BDEB" stroke-width="2.5"/><line x1="590" y1="140" x2="640" y2="210" stroke="#16BDEB" stroke-width="2.5"/><line x1="790" y1="140" x2="740" y2="210" stroke="#16BDEB" stroke-width="2.5"/><line x1="790" y1="140" x2="840" y2="210" stroke="#16BDEB" stroke-width="2.5"/><line x1="540" y1="210" x2="540" y2="280" stroke="#16BDEB" stroke-width="2.5"/><circle cx="690" cy="70" r="18" fill="#16BDEB"/><text x="690" y="74" font-size="13" text-anchor="middle" fill="#0F1729" font-weight="600">0</text><circle cx="590" cy="140" r="18" fill="#16BDEB"/><text x="590" y="144" font-size="13" text-anchor="middle" fill="#0F1729" font-weight="600">1</text><circle cx="790" cy="140" r="18" fill="#16BDEB"/><text x="790" y="144" font-size="13" text-anchor="middle" fill="#0F1729" font-weight="600">2</text><circle cx="540" cy="210" r="18" fill="#16BDEB"/><text x="540" y="214" font-size="13" text-anchor="middle" fill="#0F1729" font-weight="600">3</text><circle cx="640" cy="210" r="18" fill="#16BDEB"/><text x="640" y="214" font-size="13" text-anchor="middle" fill="#0F1729" font-weight="600">4</text><circle cx="740" cy="210" r="18" fill="#16BDEB"/><text x="740" y="214" font-size="13" text-anchor="middle" fill="#0F1729" font-weight="600">5</text><circle cx="840" cy="210" r="18" fill="#16BDEB"/><text x="840" y="214" font-size="13" text-anchor="middle" fill="#0F1729" font-weight="600">6</text><circle cx="540" cy="280" r="18" fill="#16BDEB"/><text x="540" y="284" font-size="13" text-anchor="middle" fill="#0F1729" font-weight="600">7</text><text x="690" y="325" font-size="11" text-anchor="middle" fill="#64748B" font-weight="400">数据先沿树向根归约，再向下广播；</text><text x="690" y="341" font-size="11" text-anchor="middle" fill="#64748B" font-weight="400">NCCL 实际用两棵互补的树同时跑，这里只画一棵</text><rect x="30" y="370" width="900" height="50" rx="6" fill="#ecfdf3" stroke="#22C55E" stroke-width="1.5"/><rect x="60" y="380" width="120" height="30" rx="6" fill="#3070E7"/><text x="120.0" y="399.0" font-size="12" text-anchor="middle" fill="#fff" font-weight="400">rank0 ubuntu1</text><rect x="780" y="380" width="120" height="30" rx="6" fill="#3070E7"/><text x="840.0" y="399.0" font-size="12" text-anchor="middle" fill="#fff" font-weight="400">rank1 ubuntu2</text><line x1="180" y1="395" x2="780" y2="395" stroke="#22C55E" stroke-width="5"/><text x="480" y="388" font-size="12" text-anchor="middle" fill="#0F1729" font-weight="600">本实验：2 个 rank，Ring 和 Tree 都退化成这一条 NET/IB（RoCE）连接</text></svg>
+    <p><strong>图示：</strong>左侧是 8 个 rank 的环，数据按箭头方向一圈圈传；右侧是一棵二叉树。下方绿色条是我们实验的实际情况。</p>
+    <p>协议也有几种（<code>Simple</code>、<code>LL</code>、<code>LL128</code>），分别偏向大带宽或低延迟，NCCL 根据消息大小自动选。</p>
+    <div class="info-box"><strong>怎么看自己环境里用了什么：</strong>设 <code>NCCL_DEBUG=INFO</code>，日志里能看到 <code>Channel</code>（每条通道的连接方式，含 <code>via NET/IB</code>）和 <code>Trees</code> 等行；<code>NCCL_TOPO_DUMP_FILE</code> 和 <code>NCCL_GRAPH_DUMP_FILE</code> 能导出检测到的拓扑和选出的图（手册 T9 里已经用过）。我们只有 2 个 rank、每台 1 块 GPU，所以 Ring 和 Tree 退化成两个节点之间的简单连接，看不出区别。具体日志行的格式随 NCCL 版本变化，以你实际输出为准。</div>
+    <h3>K13 tmux：让训练在 SSH 断开后继续跑</h3>
+    <p><strong>是什么：</strong>tmux 是终端复用器（terminal multiplexer）。它在服务器上常驻一个后台进程，替你管理一个或多个「会话」，每个会话里可以开多个窗口和分屏。你在 SSH 里操作的其实是这个会话的界面；界面断开，会话里的程序照常运行。</p>
+    <p><strong>为什么需要它：</strong>普通的 SSH 断开时，系统会给当前前台的程序发挂断信号（SIGHUP），训练进程随之被终止。训练要跑几十分钟到几小时，中途断网就前功尽弃。tmux 让进程挂在 tmux 服务器下面，不挂在你的 SSH 连接下面，所以断开不影响它。</p>
+    <table>
+      <thead><tr><th>操作</th><th>命令或按键</th><th>作用</th></tr></thead>
+      <tbody>
+        <tr><td>新建会话</td><td><code>tmux new -s gpt</code></td><td>新建名为 gpt 的会话，并进入它</td></tr>
+        <tr><td>脱离（不结束）</td><td><code>Ctrl-b</code> 松开后按 <code>d</code></td><td>回到普通终端，会话和里面的程序继续运行</td></tr>
+        <tr><td>列出会话</td><td><code>tmux ls</code></td><td>看有哪些会话还在</td></tr>
+        <tr><td>重新进入</td><td><code>tmux attach -t gpt</code></td><td>回到会话，看到断开期间的输出</td></tr>
+        <tr><td>结束会话</td><td>会话里输入 <code>exit</code>，或 <code>tmux kill-session -t gpt</code></td><td>关闭会话，里面的程序一起被终止</td></tr>
+        <tr><td>新建窗口 / 切换</td><td><code>Ctrl-b c</code>；<code>Ctrl-b n</code> 和 <code>Ctrl-b p</code></td><td>一个会话里多个窗口，类似标签页</td></tr>
+        <tr><td>分屏</td><td><code>Ctrl-b %</code>（左右）；<code>Ctrl-b "</code>（上下）</td><td>同一窗口里看训练日志和 <code>nvidia-smi</code></td></tr>
+        <tr><td>翻看历史输出</td><td><code>Ctrl-b [</code>，用方向键或 PgUp 翻，按 <code>q</code> 退出</td><td>看前面的日志</td></tr>
+      </tbody>
+    </table>
+    <p><code>Ctrl-b</code> 是默认的前缀键（prefix），先按它，松开，再按后面的键。</p>
+    <div class="info-box"><strong>注意：</strong>断开后程序在 tmux 里继续跑，但 tmux 本身如果被关机或重启就没了。训练结果（checkpoint 和日志）要写到磁盘上，nanoGPT 的 <code>out-shakespeare-char/</code> 就是这样。另外，tmux 里的 Python 仍然占用 GPU，同一个会话里不要重复启动第二个训练。</div>
+    <p>没有 tmux 时也可以用 <code>nohup python train.py ... &gt; train.log 2&gt;&amp;1 &amp;</code>，把输出写到文件里。但它不能让你重新看到交互界面，也不方便同时看监控，所以本手册统一用 tmux。</p>
+
+    <h3>K14 <code>nvidia-smi dmon</code> 各列怎么读</h3>
+    <p>命令 <code>nvidia-smi dmon -s u -d 2</code> 每隔 2 秒打印一行 GPU 利用率。命令里的 <code>-s u</code> 表示只采样利用率（utilization），所以表头是这些列：</p>
+    <table>
+      <thead><tr><th>列</th><th>全称</th><th>含义</th><th>本实验里怎么看</th></tr></thead>
+      <tbody>
+        <tr><td><code>gpu</code> / <code>Idx</code></td><td>GPU index</td><td>第几块 GPU。单卡虚机永远是 0</td><td>忽略</td></tr>
+        <tr><td><code>sm</code></td><td>Streaming Multiprocessor</td><td>计算核心的利用率，也就是「算力有多少在忙」。这是最重要的一列</td><td>训练时稳定在 90% 以上，说明 GPU 是瓶颈，正常；只有几十，多半是 CPU 或数据加载跟不上</td></tr>
+        <tr><td><code>mem</code></td><td>memory controller / memory bandwidth</td><td>显存控制器的利用率，不是显存占用了多少。高说明读写显存很忙</td><td>本实验通常 40% 左右，正常。别和「显存有多少 GiB 被占」搞混，那个要看 <code>nvidia-smi</code> 的 Memory-Usage，或脚本的 <code>peak mem</code></td></tr>
+        <tr><td><code>enc</code></td><td>encoder</td><td>硬件视频编码器的利用率</td><td>训练和推理不走这一路，应为 0</td></tr>
+        <tr><td><code>dec</code></td><td>decoder</td><td>硬件视频解码器的利用率</td><td>同上，应为 0</td></tr>
+        <tr><td><code>jpg</code>、<code>ofa</code></td><td>JPEG / Optical Flow Accelerator</td><td>较新卡上的硬件加速单元</td><td>P40 没有，显示 <code>-</code></td></tr>
+      </tbody>
+    </table>
+    <p>你这次贴的三行：</p>
+<pre><code># gpu     sm    mem    enc    dec    jpg    ofa
+    0     99     42      0      0      -      -
+    0     99     43      0      0      -      -
+    0     99     43      0      0      -      -</code></pre>
+    <ul>
+      <li><code>sm</code> 连续 99%：GPU 几乎打满，不再被 CPU 卡住。这是我们把 vCPU 从 4 改到 8、并把 <code>--workers</code> 提到 6 之后想要看到的状态；nanoGPT 训练也一样。</li>
+      <li><code>mem</code> 42% 到 43%：显存带宽在忙，但还没打满，说明瓶颈主要在算力，不在显存带宽。</li>
+      <li><code>enc</code>、<code>dec</code> 为 0，<code>jpg</code>、<code>ofa</code> 为 <code>-</code>：都符合预期。</li>
+    </ul>
+    <div class="info-box warning"><strong>注意：</strong>vGPU 下有些列不可靠。以前用 <code>-s um</code> 时的 <code>fb</code>（framebuffer 占用）列就不准，所以本手册看显存用量时，用脚本的 <code>peak mem</code> 或普通的 <code>nvidia-smi</code>，不用 dmon 的 <code>fb</code>。另外，vGPU 是时间片共享，宿主机上如果两台虚机同时打满，单台的 <code>sm</code> 可能看起来很高，但物理卡的总算力是被切分的，不要把这里的 99% 当成「整块物理 P40 都归你」。</div>
+
+    <h3>K15 nanoGPT 的 <code>train.py</code> 做了什么，以及 MFU 怎么读</h3>
+    <h4>MFU 是什么</h4>
+    <p>MFU（Model FLOPs Utilization，模型浮点运算利用率）= 训练实际完成的浮点运算速度 ÷ 硬件的理论峰值。它回答「这块卡的算力被模型真正用掉了多少」。nanoGPT 的算法在 <code>model.py</code> 的 <code>estimate_mfu</code> 里：</p>
+<pre><code>每个 token 的运算量 = 6 × 参数量 N + 12 × 层数 × 头数 × 头维度 × 上下文长度
+每步运算量   = 每个 token 的运算量 × 上下文长度 × batch 大小
+实际速度     = 每步运算量 ÷ 每步耗时
+mfu          = 实际速度 ÷ 312 TFLOPS     （312 是 A100 的 bfloat16 峰值，写死在代码里）</code></pre>
+    <p>按这个公式用我们的配置（N 约 10.65M、6 层、6 头、头维度 64、上下文 256、batch 64）代入：每步约 1.16×10¹² 次运算，每步 230 ms，实际约 <strong>5.1 TFLOPS</strong>，除以 312 得 1.6%，和日志里的 1.61% 吻合。</p>
+    <div class="info-box success"><strong>怎么理解 1.6%：</strong>日志里的数字是拿 A100 的 bfloat16 峰值当分母，对 P40 没有意义。换成 P40 自己的算力：5.1 TFLOPS 约为 <code>bench_matmul.py</code> 实测 FP32 矩阵乘（8.83 TFLOPS）的 57%，约为理论峰值（约 12 TFLOPS）的 43%。对一个小模型、小 batch、没有 Tensor Core 的卡来说，这是合理的水平。这里的运算量是公式估算，没有统计归一化、激活等小项，所以只作参考。</div>
+
+    <h4><code>train.py</code> 的流程</h4>
+    <ol>
+      <li><strong>读配置：</strong>脚本开头有一堆默认值，然后被 <code>config/train_shakespeare_char.py</code> 覆盖，再被命令行参数（<code>--max_iters=2000</code> 之类）覆盖。后者优先。</li>
+      <li><strong>准备数据：</strong><code>train.bin</code> 和 <code>val.bin</code> 是字符编号组成的数组（每个字符一个整数），用 <code>np.memmap</code> 读取。<code>get_batch</code> 每次随机挑 <code>batch_size</code> 个起点，各取 <code>block_size</code> 个字符作输入 <code>x</code>，<code>y</code> 是 <code>x</code> 右移一位的结果，也就是「每个位置的下一个字符」。训练目标就是预测下一个字符。</li>
+      <li><strong>建模型：</strong>一个小 GPT：6 层 Transformer，每层有 6 头自注意力和一个前馈网络（MLP），嵌入维度 384，一次看最多 256 个字符，dropout 0.2。注意力优先用 PyTorch 的 <code>scaled_dot_product_attention</code>。</li>
+      <li><strong>优化器和学习率：</strong>AdamW（weight_decay 0.1，beta2 0.99），学习率前 100 步从 0 热身到 1e-3，之后按余弦曲线降到 1e-4（降完的步数是 <code>lr_decay_iters</code>）；梯度裁剪到 1.0。</li>
+      <li><strong>训练循环：</strong>每一步取一个 batch，前向算交叉熵 loss，反向求梯度，裁剪，更新参数。每 <code>log_interval</code> 步打印一行 <code>iter N: loss ...</code>（这是单个 batch 的训练 loss，有抖动）。</li>
+      <li><strong>评估和保存：</strong>每 <code>eval_interval</code> 步，在训练集和验证集上各取 <code>eval_iters</code>（默认 200）个 batch 算平均 loss，打印 <code>step N: train loss ..., val loss ...</code>。这个配置里 <code>always_save_checkpoint = False</code>，所以只有验证 loss 变好时才写 <code>out-shakespeare-char/ckpt.pt</code>。</li>
+      <li><strong>精度：</strong>我们用 <code>--dtype=float32</code>，不启用 <code>GradScaler</code>（它只在 float16 时用）。</li>
+    </ol>
+    <p><strong>loss 的含义：</strong>是每个字符的交叉熵。字符表约 65 个，随机瞎猜的 loss 是 ln 65 ≈ 4.17，所以起始 4.29 对得上。loss 越低，模型对下一个字符的预测越准。</p>
+
+    <h4>整套大概要多久（我们的配置：2000 步）</h4>
+    <table>
+      <thead><tr><th>阶段</th><th>估算</th><th>依据</th></tr></thead>
+      <tbody>
+        <tr><td>准备数据（<code>prepare.py</code>）</td><td>几秒到几十秒</td><td>已完成</td></tr>
+        <tr><td>第 0 步预热</td><td>约 27 秒</td><td>实测（<code>iter 0</code> 的 <code>time</code>）</td></tr>
+        <tr><td>2000 步训练</td><td>约 7.7 分钟</td><td>实测稳态约 230 ms/步 × 2000</td></tr>
+        <tr><td>5 次评估（step 0、500、1000、1500、2000）</td><td>约 2 到 3 分钟</td><td>我估的：每次 400 个 batch 只做前向，约 30 秒；没有实测</td></tr>
+        <tr><td>训练合计</td><td><strong>约 10 到 12 分钟</strong></td><td>—</td></tr>
+        <tr><td>生成文本（<code>sample.py</code>）</td><td>估计 1 分钟左右</td><td>没有实测，以实际为准</td></tr>
+      </tbody>
+    </table>
+    <p>如果用默认的 5000 步，训练部分约 19 分钟，加评估约 25 分钟。</p>
+
+    <h3>K16 从数据到生成文本：整个流程的 KPI 怎么读</h3>
+    <p>整个流程是：<strong>准备数据 → 训练模型 → 保存 checkpoint → 用 checkpoint 采样生成文本</strong>。每一步都有对应的指标：</p>
+    <table>
+      <thead><tr><th>阶段</th><th>KPI</th><th>我们的结果</th><th>怎么解读</th></tr></thead>
+      <tbody>
+        <tr><td>准备数据</td><td>字符总数、字符表大小</td><td>约 110 万字符，约 65 个字符（凭记忆，以 <code>prepare.py</code> 输出为准）</td><td>字符表越大，随机猜的基线越高</td></tr>
+        <tr><td>训练 loss</td><td>train loss、val loss（交叉熵）</td><td>train 1.075，val 1.456</td><td><strong>越低越好，看 val</strong>。随机瞎猜约 4.17</td></tr>
+        <tr><td>训练速度</td><td>每步耗时、字符/秒</td><td>约 230 ms/步，每步 64×256 = 16384 字符，约 7.1 万字符/秒</td><td>越快越省时间，受 GPU 利用率影响</td></tr>
+        <tr><td>GPU 利用</td><td>dmon 的 <code>sm</code>、<code>mem</code></td><td><code>sm</code> 约 99%，<code>mem</code> 约 42%</td><td><code>sm</code> 高说明 GPU 是瓶颈，正常</td></tr>
+        <tr><td>算力利用</td><td><code>mfu</code>，实际 TFLOPS</td><td>mfu 1.6%，实际约 5.1 TFLOPS</td><td>mfu 分母是 A100，对 P40 无意义，以实际 TFLOPS 对比 P40 自身峰值（见 K15）</td></tr>
+        <tr><td>泛化</td><td>train 与 val 的差距</td><td>差 0.38</td><td>差距大是过拟合</td></tr>
+        <tr><td>生成</td><td>文本质量（人工阅读）</td><td>有剧本格式、人名和词汇，语法和语义不通</td><td>没有统一数字指标，靠人读，并用 val loss 做横向比较</td></tr>
+      </tbody>
+    </table>
+    <div class="info-box"><strong>Perplexity（困惑度）：</strong>exp(loss)，表示模型平均在多少个候选字符之间犹豫。随机瞎猜 exp(4.17) ≈ 65；验证集 exp(1.456) ≈ 4.3，即平均在约 4 个候选之间犹豫；训练集 exp(1.075) ≈ 2.9。</div>
+    <p><strong>为什么过拟合：</strong>2000 步 × 64 × 256 ≈ 3300 万字符被模型看过，训练集约 100 万字符（按 9:1 切分，凭记忆），所以训练集平均被看了约 30 遍。模型会记住其中的片段，验证 loss 因此抬不下去。</p>
+    <p><strong>生成样本的特征：</strong>格式（角色名 + 冒号 + 换行）、词汇（人名地名来自原文）已经学会；语法和语义没有学会，角色会混用。这是字符级小模型在这个训练量下的正常表现，不是代码错误。</p>
+
+    <h3>K17 推理基础：GGUF、量化、Q4_K_M、预填充与生成、KV cache</h3>
+    <ul>
+      <li><strong>推理和训练的区别：</strong>推理只做前向，不保存梯度和优化器状态，所以显存主要花在<strong>权重</strong>和 <strong>KV cache</strong> 上。</li>
+      <li><strong>GGUF：</strong>llama.cpp 使用的模型文件格式，一个文件里装着权重、分词器和超参数。</li>
+      <li><strong>量化：</strong>把权重从 FP16 或 FP32 压成更少的位数（比如 4 位整数），换显存和速度，付出一点精度。Q4_K_M 是 4 位量化里的「K-quant」中等（Medium）变体。我们的 8.03 B 参数模型文件 4.58 GiB，折算平均约 4.9 位/参数；如果用 FP16（2 字节/参数）约 16 GB，装不进 12 GiB 的 P40-12Q。这就是为什么要量化。</li>
+      <li><strong>同一模型的不同量化文件大小（来自 hf-mirror 实际列表）：</strong>Q3_K_M 4.02 GB、Q4_K_M 4.92 GB、Q5_K_M 5.73 GB、Q6_K 6.6 GB、Q8_0 8.54 GB。位数越多质量越接近原模型、文件越大；生成速度受文件大小影响（见下）。</li>
+      <li><strong>预填充（prefill）和生成（decode）：</strong>预填充是一次性处理整段提示词，可以并行，主要受<strong>算力</strong>限制；生成是一个 token 一个 token 往外吐，每一步都要把全部权重读一遍，主要受<strong>显存带宽</strong>限制。实测 P40 上 970 对 46.3 tokens/s，相差约 21 倍。</li>
+      <li><strong>生成速度的上限估算：</strong>生成速度 ≤ 显存带宽 ÷ 模型大小。P40 带宽约 346 GB/s（凭记忆），模型 4.92 GB，上限约 70 t/s；实测 46.3，约为上限的 66%。换更大的量化文件，上限按比例下降。</li>
+      <li><strong>KV cache：</strong>保存每一层已处理 token 的 K、V 向量，避免每生成一个 token 都把前面的内容重算一遍。大小 = 2 × 层数 × KV 头数 × 头维度 × 每个数的字节数 × token 数。Llama 3.1 8B 按 32 层、8 个 KV 头、头维度 128、FP16 估算（这些架构数字凭记忆），每个 token 约 128 KiB，4096 上下文约 512 MiB，16384 约 2 GiB。我们实测显存 5204 MiB，与「权重 4690 MiB + KV 约 512 MiB + 缓冲区」大致吻合。</li>
+      <li><strong>常用参数：</strong><code>-ngl N</code>（放到 GPU 上的层数，99 表示全部，0 表示纯 CPU）；<code>-c N</code>（上下文长度，影响 KV cache 大小）；<code>-n N</code>（最多生成多少 token）；<code>-st</code>（只回答一轮就退出）。参数名在不同版本里会变，不确定时查 <code>--help</code>。</li>
+    </ul>
+
+    <h3>K18 CUDA 版本：驱动、工具包、运行库、计算能力</h3>
+    <table>
+      <thead><tr><th>东西</th><th>是什么</th><th>我们的环境</th></tr></thead>
+      <tbody>
+        <tr><td><strong>驱动</strong></td><td>操作系统里的 GPU 驱动。<code>nvidia-smi</code> 右上角的 <code>CUDA Version</code> 是这个驱动最高支持的 CUDA 版本，不是装了哪个工具包</td><td>535.261.03，CUDA Version 12.2</td></tr>
+        <tr><td><strong>CUDA 工具包（toolkit）</strong></td><td>编译用的 <code>nvcc</code> 和库。编译 llama.cpp、nccl-tests 时要用</td><td>12.9（精简版，不带 cuBLAS 开发包，需要另装 <code>libcublas-dev-12-9</code>）</td></tr>
+        <tr><td><strong>运行库</strong></td><td>程序运行时用的 CUDA 库。PyTorch 自带一套，不依赖系统里的</td><td>PyTorch 2.14.1+cu126，自带 cuDNN 9.10.2 和 NCCL 2.29.3</td></tr>
+        <tr><td><strong>计算能力（sm）</strong></td><td>GPU 硬件的架构版本，决定能运行哪种机器码</td><td>P40 是 sm_61，编译用 <code>-DCMAKE_CUDA_ARCHITECTURES=61</code></td></tr>
+        <tr><td><strong>开发包与运行时包</strong></td><td>编译需要头文件和 <code>.so</code> 符号链接，在 <code>-dev</code> 包里；只运行程序，运行时包就够</td><td>装了 <code>libcublas-dev-12-9</code>，才有 <code>cublas_v2.h</code> 和 <code>libcublas.so</code></td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><strong>工具包比驱动新，通常能用，但不保证所有新特性可用。</strong>同一大版本（CUDA 12.x）内，较新的工具包编译的程序一般能在较旧的 12.x 驱动上运行。但我们撞上了一个反例：llama.cpp 默认的代码压缩（<code>GGML_CUDA_COMPRESSION_MODE=size</code>，需要 CUDA 12.8+）在 535 驱动上报 <code>device kernel image is invalid</code>，关掉压缩就好了。</li>
+      <li><strong>设备能识别，不等于内核能加载。</strong><code>--list-devices</code> 成功，只说明程序看到了 GPU，真正的计算内核第一次运行时才会暴露问题。</li>
+      <li><strong>Pascal（sm_61）的支持：</strong>CUDA 12.9 仍可编译，但我印象里它已被标记为弃用，CUDA 13 起不再支持（这一点没有核实）。所以 cuBLAS 要装 <code>-12-9</code> 的包，不要装 <code>-13-x</code>。</li>
+    </ul>
+
+    <h3>K19 这次实验里的几条方法教训</h3>
+    <ol>
+      <li><strong>吞吐只看稳态。</strong>第 0 个 epoch 含预热，只跑 1 个 epoch 的数据不能直接比较（1.4 里 benchmark 开关对吞吐的对比，就因此得不出结论）。</li>
+      <li><strong>训练输出一定写文件。</strong><code>... 2&gt;&amp;1 | tee train.log</code>。这次因为 tmux 终端误关，500、1000、1500 步的评估行丢了。</li>
+      <li><strong>事后核对配置要看产物，别靠记忆。</strong>nanoGPT 的 <code>ckpt.pt</code> 里存了训练时的 config，读出来就知道当时用的 <code>lr_decay_iters</code>。</li>
+      <li><strong>关掉终端窗口不等于退出 tmux。</strong>只有在会话里 <code>exit</code> 或 <code>tmux kill-session</code>，会话才会结束。但如果 tmux 服务本身没了（<code>no server running</code>），说明会话已经不在。</li>
+      <li><strong>每个新终端都要重新激活 venv。</strong>否则会遇到 <code>python: command not found</code> 或找不到包；缺依赖时（比如 <code>tiktoken</code>）按报错补装。</li>
+      <li><strong>推断和验证要分开。</strong>这次我把预填充速度折算成 TFLOPS 来推断「走的是 INT8 路径」，后来发现这个换算对量化模型不成立，已经更正。凡是没有验证过的判断，手册里都要标「待验证」。</li>
+      <li><strong>测显存分清口径。</strong>脚本里的 <code>max_memory_allocated</code>、PyTorch 缓存、<code>nvidia-smi</code> 的占用，是三个不同的数。</li>
+    </ol>
+  
+    <h3>K20 训练实验里的几个基本概念：ResNet、CIFAR-10、AMP、batch size</h3>
+    <table>
+      <thead><tr><th>概念</th><th>是什么</th><th>在本手册里哪里用到</th></tr></thead>
+      <tbody>
+        <tr><td><strong>CIFAR-10</strong></td><td>一个常用的图像分类数据集：6 万张 32×32 的彩色小图，分 10 类（飞机、汽车、鸟、猫等），训练集 5 万张、测试集 1 万张。小图训练快，适合做基线</td><td>1.1、1.2、1.3、1.4 的训练数据</td></tr>
+        <tr><td><strong>ResNet（残差网络）</strong></td><td>一类图像分类模型。核心是「跳连接」：每个模块的输入直接加到输出上，让信号和梯度能绕过若干层，所以层数很深也容易训练。名字里的数字是层数：ResNet-18 约 18 层，ResNet-50 约 50 层（用的是三层一组的「瓶颈」结构）</td><td>ResNet-18 作为小模型基线；ResNet-50 用来测显存和 AMP。我们的参数量：ResNet-18 约 1120 万，ResNet-50 约 2350 万（10 类输出，凭记忆换算）</td></tr>
+        <tr><td><strong>batch size（批大小）</strong></td><td>每一步同时训练的样本数。它决定每步计算量，同时影响三件事：<strong>显存</strong>（激活随 batch 线性增长）、<strong>吞吐</strong>（一般先升后平）、<strong>训练稳定性</strong>（太大时 loss 可能不稳，需要配合学习率调整）</td><td>1.4 的扫描表（bs 16 到 128）</td></tr>
+        <tr><td><strong>全局 batch 与每卡 batch</strong></td><td>单卡时两者相同。双卡 DDP 时，每张卡处理 bs 个样本，全局 batch = bs × 卡数。我们的脚本里 <code>--bs</code> 是每卡的值</td><td>阶段 3 的双节点训练</td></tr>
+        <tr><td><strong>AMP（自动混合精度）</strong></td><td>前向和部分运算用 FP16，权重的主副本仍保存为 FP32，并用 <code>GradScaler</code> 放大损失，防止小梯度下溢为 0。目的是省显存，并在有 Tensor Core 的卡上加速</td><td>1.3 的 <code>--amp</code> 对比</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><strong>AMP 在 P40 上的实测结果：</strong>没有 Tensor Core，混合精度走普通 FP16 路径，ResNet-50（bs 64）训练速度比 FP32 慢约 21%。显存几乎没有减少，关闭 cuDNN benchmark 后，每样本的显存增长约为 FP32 的一半（粗估），和 FP16 激活占一半空间的理论一致。</li>
+      <li><strong>batch size 与显存：</strong>我们实测 ResNet-50 时，固定部分约 0.3 GiB（参数、梯度、动量），每样本的激活增长约 0.9 MiB（FP32），bs=128 时激活部分约 0.1 GiB。需要注意，PyTorch 的峰值里还可能包含 cuDNN 的临时工作区（见 K6）。</li>
+      <li><strong>batch size 与 loss：</strong>bs=128 时（学习率 0.1）第 1 个 epoch 的 loss 约 4.8，高于随机猜测的约 2.3，说明这个学习率下训练不稳，这是 1.4 里的观察，但每个配置只跑了 1 个 epoch，结论只作参考。</li>
+    </ul>
+
+    <h3>K21 梯度与梯度下降</h3>
+    <p><strong>梯度</strong>是损失函数对某个参数的导数，表示这个参数往哪个方向调、大概调多少，才能让损失变小。直观地说，它指向"最陡的上坡方向"，所以训练时我们朝反方向走。</p>
+    <ul>
+      <li><strong>最小例子：</strong>损失 <code>loss = (w - 3)²</code>，目标是 w = 3。当 w = 0 时，梯度 = 2 × (0 - 3) = -6；学习率取 0.1 时，更新后 w = 0 - 0.1 × (-6) = 0.6；再算一步，w 变成 1.08……逐步靠近 3。这个"按梯度一步步更新参数"的过程就是<strong>梯度下降</strong>。</li>
+      <li><strong>更新公式：</strong><code>参数 = 参数 - 学习率 × 梯度</code>。学习率决定每步走多远，太大会震荡，太小会很慢。</li>
+      <li><strong>每个参数都有自己的梯度：</strong>ResNet-50 约 2350 万个参数，就有约 2350 万个梯度。</li>
+      <li><strong>反向传播：</strong>从输出层开始，一层层往回算每个参数的梯度（链式法则）。</li>
+      <li><strong>显存：</strong>梯度要单独占一份显存，这是 K20 里"固定部分约 0.3 GiB（参数、梯度、动量）"的来源之一。</li>
+      <li><strong>与 AMP 的关系：</strong>很小的梯度在 FP16 里可能下溢为 0，所以 AMP 用 <code>GradScaler</code> 先放大损失再反向传播，更新前再还原。</li>
+    </ul>
+
+    <h3>K22 PyTorch 是干什么的，为什么要装</h3>
+    <p><strong>PyTorch</strong> 是一个 Python 深度学习框架（由 Meta 开发）。训练和推理神经网络时，它负责把计算交给 GPU 完成。不装它，就只能用 Python 手写矩阵运算，没法高效地在 P40 上训练 ResNet 或 nanoGPT。</p>
+    <ul>
+      <li><strong>张量（Tensor）：</strong>多维数组，是数据和参数的存放形式，可以放在 CPU 或 GPU 上。</li>
+      <li><strong>GPU 计算：</strong><code>tensor.cuda()</code> 之后，矩阵乘、卷积等运算都在 GPU 上执行。</li>
+      <li><strong>自动求导（autograd）：</strong>自动算出每个参数的梯度（见 K21），不用手写反向传播公式。</li>
+      <li><strong>神经网络模块和优化器：</strong><code>torch.nn</code> 提供 ResNet、Transformer 等的组件，<code>torch.optim</code> 提供 AdamW 等优化器。</li>
+      <li><strong>数据加载：</strong><code>DataLoader</code> 负责分批、打乱、多进程读取数据。</li>
+      <li><strong>分布式训练：</strong><code>torch.distributed</code> 在多卡、多机之间同步梯度，底层用 NCCL（见 K12）。</li>
+    </ul>
+    <p><strong>本手册里的用途：</strong>1.1 到 1.4 的训练脚本、1.5 的 nanoGPT、<code>matmul ok</code> 的测试，全都是 PyTorch 代码。</p>
+    <p><strong>在软件栈里的位置（从上到下）：</strong></p>
+    <pre><code>你的 Python 脚本（train_cifar.py、nanoGPT 的 train.py）
+        ↓
+PyTorch（张量、autograd、nn、优化器）
+        ↓
+CUDA 运行时 + cuDNN（卷积等） + NCCL（多卡通信）
+        ↓
+NVIDIA 驱动（本环境为 535.261.03）
+        ↓
+P40 vGPU</code></pre>
+    <ul>
+      <li><strong>PyTorch 不是驱动，也不是 CUDA。</strong>它是上层框架，调用 CUDA、cuDNN 和 NCCL 来完成计算。</li>
+      <li><strong>pip 安装的 PyTorch 自带 cuDNN 和 NCCL：</strong>本环境为 <code>2.14.1+cu126</code>，内含 cuDNN 9.10.2、NCCL 2.29.3，所以不需要系统里单独装 cuDNN。系统里装的 CUDA toolkit 12.9 主要用于编译 llama.cpp。</li>
+      <li><strong>驱动版本要够新：</strong>驱动 535 支持 CUDA 12.x 系列的运行，所以 cu126 的 PyTorch 能跑（依据 CUDA 的小版本兼容机制，凭记忆，实际以 <code>check_torch.py</code> 的输出为准）。</li>
+      <li><strong>llama.cpp 不依赖 PyTorch：</strong>它是独立的 C++ 推理引擎，阶段 2 没有用到 PyTorch。</li>
+    </ul>
+
+    <h3>K23 卷积与反向传播</h3>
+    <p><strong>卷积</strong>是图像网络的基本运算：用一个小窗口（卷积核，如 3×3）在图像上从左到右、从上到下滑动，每到一个位置，就把窗口里的数和卷积核里的数对应相乘再相加，得到输出图上的一个数。</p>
+    <ul>
+      <li><strong>一维小例子：</strong>卷积核 <code>[1, -1]</code>，输入 <code>[2, 2, 2, 9, 9, 9]</code>，输出依次为 0、0、-7、0、0。非零的位置就是输入发生突变的位置，这个核检测的是「边缘」。</li>
+      <li><strong>卷积核里的数字就是参数，训练时学出来。</strong>训练前是随机的，训练后有的变成边缘检测器，有的变成颜色检测器。</li>
+      <li><strong>同一个卷积核在整张图上共享，</strong>所以比全连接层省参数。</li>
+      <li><strong>一层通常有很多卷积核。</strong><code>nn.Conv2d(3, 16, 3)</code> 表示输入 3 个通道（RGB）、输出 16 个通道，即 16 个核，每个核大小 3×3×3，加上 16 个偏置，共 3×3×3×16 + 16 = 448 个参数。</li>
+      <li>ResNet 就是很多层卷积堆起来，再加跳连接（K20）。</li>
+    </ul>
+    <p><strong>反向传播</strong>：网络的计算分两步。<strong>前向传播</strong>是输入从前往后经过每一层，算出输出和损失；<strong>反向传播</strong>是从损失出发，从后往前用链式法则一层层算出每个参数的梯度（K21）。链式法则的意思是：如果损失通过中间量 p 依赖 w，那么 w 的梯度 = 损失对 p 的导数 × p 对 w 的导数。</p>
+    <pre><code>预测 p = w × x，损失 loss = (p - t)²；取 x=2，w=1，目标 t=6
+前向:  p = 1 × 2 = 2,   loss = (2 - 6)² = 16
+反向:  dloss/dp = 2(p - t) = -8
+       dp/dw    = x = 2
+       dloss/dw = -8 × 2 = -16         ← w 的梯度
+更新:  w = 1 - 0.1 × (-16) = 2.6        （学习率 0.1）
+验证:  p = 2.6 × 2 = 5.2,  loss = (5.2 - 6)² = 0.64   ← 比 16 小了</code></pre>
+    <ul>
+      <li><strong>为什么叫「反向」：</strong>损失只在最后一层算出来，信息要从输出端往回传；每层收到后面传来的梯度，算出自己参数的梯度，再把梯度继续往前传。</li>
+      <li><strong>PyTorch 的 autograd 自动完成反向传播。</strong>写 <code>loss.backward()</code>，它沿着前向的计算图自动求出所有梯度（K22）。</li>
+      <li><strong>反向传播要用到前向的中间结果，</strong>所以训练时要把每层的输出（激活）留在显存里。这就是 batch size 增大时显存增长的主要来源（K20）。</li>
+      <li><strong>卷积和反向传播是 cuDNN 的主要工作：</strong>卷积的前向、对输入的反向、对卷积核的反向，是 cuDNN 里的不同算法。这就是 <code>check_kernels.py</code> 同时测卷积和反向传播的原因（0.4）。</li>
+    </ul>
+
+    <h3>K24 损失（loss）与训练的目的</h3>
+    <p>模型给出的是预测，要让它学会，就得先知道「预测离正确答案有多远」，并且用一个数字表示，这个数字就是<strong>损失</strong>。训练就变成：把损失调到尽量小，梯度下降（K21）和反向传播（K23）都是为这件事服务。</p>
+    <ul>
+      <li><strong>为什么不直接用准确率：</strong>准确率只数对了几个，是跳变的。参数微调一点，预测从「猫 0.49」变成「猫 0.51」，准确率可能完全不变，梯度就无从算起。损失是连续平滑的，参数动一点损失就变一点，梯度才有意义。准确率只作为观察指标。</li>
+      <li><strong>常见的损失：</strong>回归用均方误差 <code>(预测 - 真实)²</code>；分类（CIFAR-10）用交叉熵，衡量模型给正确类别的概率有多高；语言模型（nanoGPT 预测下一个字符）也是交叉熵。</li>
+      <li><strong>数值怎么看：</strong>越小越好，0 表示完美。CIFAR-10 有 10 类，随机猜的交叉熵 = ln 10 ≈ 2.30；训练一段时间后 loss 仍在 2.3 附近，说明模型还没学到东西。语言模型的 loss 可换算成困惑度 = exp(loss)：nanoGPT 验证 loss 1.456，困惑度约 4.29，可以理解为「每个位置平均像在 4.3 个候选字符里挑」，随机则约 65。</li>
+      <li><strong>训练集 loss 与验证集 loss：</strong>训练集 loss 反映在学过的数据上的表现，验证集 loss 反映在没见过的数据上的表现，后者才代表泛化能力。两者差距越来越大就是过拟合。nanoGPT 第 2000 步训练 1.075、验证 1.456，差距 0.38。</li>
+      <li><strong>训练的目的不是单纯减少训练 loss，</strong>而是让模型在新数据上表现好。减少训练 loss 是手段；模型可以把训练集背下来，训练 loss 接近 0，但遇到新数据不会用。所以训练时要同时盯验证 loss，真正要降的是验证 loss。</li>
+      <li><strong>损失函数的设计决定模型往哪个方向努力：</strong>选错了，模型就会朝错误的目标优化。</li>
+    </ul>
+
+    <h3>K25 精度对训练的影响</h3>
+    <p>精度指每个数用多少位二进制来存。位数分配影响数值的<strong>范围</strong>（指数位）和<strong>细致程度</strong>（尾数位）。</p>
+    <table>
+      <thead><tr><th>格式</th><th>总位数</th><th>指数位</th><th>尾数位</th><th>特点</th></tr></thead>
+      <tbody>
+        <tr><td>FP32</td><td>32</td><td>8</td><td>23</td><td>范围大，精度细，最稳，也最慢、最占显存</td></tr>
+        <tr><td>FP16</td><td>16</td><td>5</td><td>10</td><td>范围小，精度中等</td></tr>
+        <tr><td>BF16</td><td>16</td><td>8</td><td>7</td><td>范围与 FP32 相同，精度粗</td></tr>
+      </tbody>
+    </table>
+    <p>位数分配凭记忆。对训练的影响有四点：</p>
+    <ul>
+      <li><strong>范围太小：下溢和上溢（FP16 的主要问题）。</strong>FP16 最大约 65504，最小的正常数约 6×10⁻⁵。梯度往往很小，会下溢为 0，对应参数就更新不动；数值太大会上溢成 <code>inf</code>，之后出现 <code>NaN</code>。对策是 <code>GradScaler</code>：先放大损失，反向传播出的梯度也跟着放大，更新前再缩回来。BF16 范围与 FP32 相同，通常不需要它。</li>
+      <li><strong>精度太粗：小的更新被吞掉。</strong>FP16 在 1.0 附近的最小间隔约 0.001（2⁻¹⁰）。权重是 1.0，更新量只有 0.0001，加完还是 1.0。所以 AMP 保留一份 FP32 的权重主副本，更新在 FP32 上做；softmax、损失、归一化等对数值敏感的运算通常保持 FP32，AMP 的 autocast 自动选择。</li>
+      <li><strong>速度与显存：</strong>每个数占的字节少，激活显存约减半，数据搬运更快；有 Tensor Core 的卡上，FP16 和 BF16 的矩阵乘能快好几倍，这是用 AMP 的主要理由。</li>
+      <li><strong>对最终效果：</strong>用 AMP 训练，最终效果通常与 FP32 接近（经验结论，凭记忆）；更低的精度（FP8 等）训练更难调，这里不展开。</li>
+    </ul>
+    <ul>
+      <li><strong>P40 上的实测（1.3）：</strong>没有 Tensor Core，ResNet-50 bs64 稳态吞吐 FP32 约 1986 img/s，AMP 约 1570 img/s，AMP 慢约 21%；峰值显存 5.19 与 5.15 GiB，几乎没省（被 cuDNN 工作区盖住，见 K6）。我凭记忆认为 Pascal 没有原生 BF16 支持，所以 P40 上 BF16 也没有意义（没有实测）；nanoGPT 配置里 <code>dtype</code> 是 <code>float32</code>。</li>
+      <li><strong>与推理量化的区别：</strong>训练要累积很多次微小的更新，所以需要 FP32 主副本；推理只做前向，权重固定，可以压到 4 位甚至更低（K17），只损失少量质量。</li>
+    </ul>
+
+    <h3>K26 NUMA、虚拟 NUMA，以及我们环境里的 NUMA</h3>
+    <p><strong>NUMA（非统一内存访问）</strong>是多路 CPU 服务器的内存结构。每颗 CPU（插槽）旁边直接接着一部分内存和它自己的 PCIe 设备，这一组叫一个 NUMA 节点。访问本节点的内存和设备近而快；访问另一个节点的，要经过 CPU 之间的互连（Intel 的 QPI/UPI），延迟更高、带宽更低。<code>nvidia-smi topo -m</code> 里的 <code>SYS</code> 就表示跨 NUMA（K12）。</p>
+    <ul>
+      <li><strong>虚拟 NUMA（vNUMA）：</strong>虚机的 vCPU 和内存很多时，ESXi 可能把它们分散到多个物理节点。vNUMA 把物理的节点结构暴露给客户机，让客户机里也看到多个 NUMA 节点，客户机的系统和应用就能把线程和它的内存放在同一个节点上。</li>
+      <li><strong>何时启用（凭记忆，未核实）：</strong>ESXi 在 vCPU 数超过 8 时才默认启用 vNUMA（高级参数 <code>numa.vcpu.min</code>，默认 9）。vCPU 不超过 8 时，虚机被当作单节点，客户机里只有一个 NUMA 节点。</li>
+      <li><strong>启用后可能的问题：</strong>虚拟拓扑与物理拓扑可能不符，例如 vCPU 设成 20，会被分到两个物理节点，而 P40 只属于节点 0，一部分 vCPU 访问 GPU 和网卡要跨 UPI；客户机里 <code>nvidia-smi topo -m</code> 和 NCCL 的拓扑判断也会多出 <code>SYS</code> 路径；实验里多一个要排查的变量。这就是手册 0.6 把 vCPU 设为 8 的原因。</li>
+    </ul>
+    <p><strong>我们环境里的事实：</strong></p>
+    <table>
+      <thead><tr><th>项目</th><th>内容</th><th>依据</th></tr></thead>
+      <tbody>
+        <tr><td>宿主机 CPU</td><td>2 个插槽，每个 18 核，共 36 核、72 线程</td><td><code>esxcli hardware cpu global get</code>（0.6.2）</td></tr>
+        <tr><td>P40</td><td>NUMA 节点 0</td><td><code>esxcli hardware pci list</code> 中 <code>0000:02:00.0</code> 的 <code>NUMA Node: 0</code>（2026-11-24）</td></tr>
+        <tr><td>ConnectX-4 Lx 网卡</td><td>NUMA 节点 0</td><td>ubuntu1 和 ubuntu2 的 vmx 里都有 <code>pciPassthru0.pxm = "0"</code>。<code>pciPassthru0</code> 是网卡（<code>vendorId 0x15b3</code>、<code>deviceId 0x1015</code>），<code>pxm</code> 是 ESXi 给设备标的 NUMA 节点。旁证：ubuntu1 里 <code>mst status</code> 的 NUMA 列为 0（只是客户机自己看到的，只有一个节点时总是 0，不能证明物理位置）</td></tr>
+        <tr><td>vGPU 的 <code>pciPassthru1</code></td><td>vmx 里没有 <code>pxm</code> 行</td><td>P40 的节点以 <code>esxcli</code> 为准</td></tr>
+        <tr><td>两台虚机用的 GPU</td><td>同一张物理 P40，被 vGPU 切成两份 <code>P40-12Q</code>，分时共享</td><td>阶段 0 的配置；不是两张卡</td></tr>
+      </tbody>
+    </table>
+    <ul>
+      <li><strong>两台 8 vCPU 的虚机一定跨 NUMA 吗：不一定。</strong>每台 8 个 vCPU 小于一个插槽的 18 个核，ESXi 会把每台放在一个物理节点上（home node）。放哪个节点由 ESXi 的 NUMA 调度器决定：可能都在节点 0，也可能为了均衡负载一台在节点 0、一台在节点 1。<strong>两台虚机在不在同一个节点本身不重要，</strong>因为它们之间的流量走网卡（RoCE），不是内存互访。重要的是每台虚机的 vCPU 和内存是否与它用的 GPU、网卡在同一个物理节点上。</li>
+      <li><strong>我们的训练不是严格意义的单机多卡：</strong>每台虚机只有 1 张 vGPU，两台各一个 rank，是「两节点各一卡」，rank 之间走 RoCE。每台虚机内部只有一个虚拟节点，客户机里看不到跨 NUMA。是否跨 NUMA 取决于物理层：网卡和 P40 都在节点 0，所以理想情况是两台虚机的 vCPU 和内存都在节点 0，此时都不跨；如果某台被调度到节点 1，它访问 GPU 和网卡都要经过 UPI。</li>
+      <li><strong>影响（推测，未测）：</strong>我们的数据路径本来就经主机内存中转（vGPU 不支持 GDR，K10），跨 NUMA 会让这些搬运变慢。但网卡只有 25 Gb/s（约 3 GB/s），UPI 的带宽远高于此（数量级凭记忆），而 <code>ib_write_bw</code> 已达线速的约 98%，所以对本实验估计影响不大。NCCL 的 1.7 GB/s 更可能受 CPU 和 GPU 分时的限制。</li>
+      <li><strong>比 NUMA 更值得注意的一点：</strong>两台虚机共用同一张物理 P40。阶段 3 如果两台同时训练，vGPU 分时共享，每台能拿到的算力约是单独跑时的一部分（凭记忆，vGPU 默认调度方式为尽力而为的均分，阶段 3 需要实测）。</li>
+    </ul>
+    <p><strong>需要优化吗：现阶段不需要，先确认再决定。</strong>目标是学习，不是追性能。</p>
+    <pre><code># ESXi：设备所在节点
+esxcli hardware pci list | grep -E "Device Name|NUMA Node"
+
+# ESXi：虚机实际落在哪个节点
+esxtop        # 按 m 进入内存视图，再按 f 打开 NUMA 相关字段
+              # 看 NHN（当前 home node）和 N%L（本地内存百分比，越接近 100 越好）
+
+# 客户机内
+lscpu | grep -i numa
+numactl -H
+nvidia-smi topo -m</code></pre>
+    <ul>
+      <li>如果发现虚机的 vCPU 不在 P40 和网卡所在的节点 0，再考虑在虚机高级参数里设 <code>numa.nodeAffinity = 0</code>，把 vCPU 和内存固定在节点 0（凭记忆，未验证）。代价是失去 ESXi 的自动均衡，两台虚机都挤在节点 0（16 个 vCPU，节点 0 有 18 核 36 线程，装得下，但宿主机上其他虚机也要共用）。</li>
+      <li>如果将来 vCPU 加到 8 以上（例如 T9 的 8 vCPU 重测之后），要回头看 <code>lscpu</code> 的 NUMA 节点数，确认 vCPU 所在节点与设备节点一致。</li>
+    </ul>
+
+    <h3>K27 DDP（DistributedDataParallel，分布式数据并行）</h3>
+    <p><strong>DDP</strong> 是 PyTorch 做多卡或多机训练的标准方式。每张卡（每个进程，即一个 rank）放一份完整的模型副本，各自处理<strong>不同的一批数据</strong>，然后把各卡算出的梯度求平均，大家用同一个平均梯度更新，所以各份模型的参数始终一致。</p>
+    <ul>
+      <li><strong>每一步的流程：</strong>① 每个 rank 从数据集取不同的数据（<code>DistributedSampler</code> 负责切分）；② 各自前向传播，算出损失；③ 各自反向传播算出本地梯度，同时梯度按「桶」分批用 NCCL 做 all-reduce，求所有卡的平均值（通信和计算部分重叠）；④ 每张卡用同样的平均梯度更新参数。</li>
+      <li><strong>全局 batch = 每卡 batch × 卡数。</strong>我们脚本里的 <code>--bs</code> 是每卡的值（K20）。</li>
+      <li><strong>通信量只和梯度大小有关，和 batch 无关。</strong>ResNet-18 约 1120 万参数，FP32 下梯度约 45 MB。按我们测到的 NCCL 总线带宽 1.7 GB/s 粗估，每步同步约 26 ms，与手册 1.2 估的 28 ms 同量级（估算，未直接测量）。</li>
+      <li><strong>与老的 <code>DataParallel</code> 不同：</strong>DDP 每卡一个进程，通信更高效，是官方推荐的做法。</li>
+      <li><strong>启动方式：</strong>通常用 <code>torchrun</code> 启动，每个进程通过环境变量拿到自己的 rank 和总进程数，并用 NCCL 作为后端通信。</li>
+      <li><strong>在我们的实验里（阶段 3，尚未做）：</strong>ubuntu1 和 ubuntu2 各跑一个 rank，各用自己的 vGPU，梯度同步走 NCCL，经 RoCE 网络传输。这也是我们要关心 NCCL 带宽、拓扑和 NUMA（K26）的原因。</li>
+    </ul>
+</div>
+</section>
+
+<section class="section" id="appx-mon">
+  <div class="section-header">附录 A：监控命令速查</div>
+  <div class="section-content">
+    <table>
+      <thead><tr><th>看什么</th><th>命令</th><th>备注</th></tr></thead>
+      <tbody>
+        <tr><td>GPU 利用率与显存</td><td><code>nvidia-smi dmon -s um -d 2</code></td><td>vGPU 下部分列可能是 N/A</td></tr>
+        <tr><td>显存用量（定时刷新）</td><td><code>watch -n 1 nvidia-smi --query-gpu=utilization.gpu,memory.used,memory.total --format=csv</code></td><td>—</td></tr>
+        <tr><td>vGPU 许可</td><td><code>nvidia-smi -q | grep -i -A3 license</code></td><td>应为 Licensed</td></tr>
+        <tr><td>宿主机 vGPU 实例</td><td>在 ESXi 上：<code>nvidia-smi vgpu</code></td><td>应看到两个 P40-12Q</td></tr>
+        <tr><td>CPU 与内存</td><td><code>htop</code>、<code>free -h</code></td><td>数据加载慢时看 CPU</td></tr>
+        <tr><td>磁盘</td><td><code>df -h /</code>、<code>du -sh ~/models ~/data ~/venv</code></td><td>模型和 venv 占空间大</td></tr>
+        <tr><td>RDMA 设备</td><td><code>rdma link show</code>、<code>ibv_devinfo -d mlx5_0</code></td><td>PORT_ACTIVE</td></tr>
+        <tr><td>RoCE 流量计数</td><td><code>ethtool -S ens64np0 | grep -i rdma</code></td><td>ubuntu2 用 <code>ens64np1</code></td></tr>
+        <tr><td>网卡收发字节</td><td><code>ip -s link show ens64np0</code></td><td>判断流量走了哪块网卡</td></tr>
+        <tr><td>NCCL 选了什么路径</td><td>训练前设 <code>NCCL_DEBUG=INFO</code>，日志里 grep <code>Using network</code></td><td>IB 或 Socket</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section" id="appx-log">
+  <div class="section-header">附录 B：实测记录表</div>
+  <div class="section-content">
+    <p>每跑完一步，把数据填在这里（可以直接编辑这个文件，也可以另存一份）。</p>
+
+    <h3>阶段 0 和 1（单卡）</h3>
+    <table>
+      <thead><tr><th>测试</th><th>ubuntu1</th><th>ubuntu2</th><th>备注</th></tr></thead>
+      <tbody>
+        <tr><td>根分区扩容后容量</td><td></td><td></td><td></td></tr>
+        <tr><td>PyTorch 版本 / CUDA 版本</td><td></td><td></td><td>arch list 里是否有 sm_61</td></tr>
+        <tr><td>矩阵乘 FP32 TFLOPS（n=4096）</td><td>8.83</td><td>8.83</td><td>理论峰值约 12，约 74%</td></tr>
+        <tr><td>矩阵乘 FP16 TFLOPS（n=4096）</td><td>10.06</td><td>10.05</td><td>比 FP32 略快，与预期不符，见 0.5</td></tr>
+        <tr><td>ResNet-18 单卡 img/s（bs=128，FP32）</td><td>约 5590（epoch 1 到 3 平均）</td><td></td><td>峰值显存 3.07 GiB；GPU sm 平均约 58%，CPU 接近满载，瓶颈在 CPU 侧</td></tr>
+        <tr><td>ResNet-18 单卡 img/s（8 vCPU，--workers 6，FP32）</td><td>约 8676（epoch 1 到 3：8447、8817、8764）</td><td>约 8260（epoch 1 到 3：8451、8262、8068）</td><td>两台相差约 5%，属正常波动，峰值显存都是 3.07 GiB。ubuntu1：比 4 vCPU 提高约 60%；同时改了 vCPU 和 workers，两者贡献未拆分；训练期间 dmon 的 sm 平均约 93%（18 个采样，范围 85% 到 97%），GPU 已接近满负荷，瓶颈转到 GPU 侧</td></tr>
+        <tr><td>ResNet-18 单卡 img/s（bs=128，--amp）</td><td>约 5634（epoch 1 到 3 平均）</td><td></td><td>与 FP32 无明显差别，被 CPU 瓶颈掩盖</td></tr>
+        <tr><td>ResNet-50 单卡 img/s（bs=64，FP32）</td><td>约 1986（epoch 1 到 2 平均）</td><td></td><td>8 vCPU；峰值显存 5.19 GiB</td></tr>
+        <tr><td>ResNet-50 单卡 img/s（bs=64，--amp）</td><td>约 1570（epoch 1 到 2 平均）</td><td></td><td>约为 FP32 的 79%，慢约 21%；峰值显存 5.15 GiB</td></tr>
+        <tr><td>bs=32 / 64 / 128 / 256 吞吐与峰值显存</td><td></td><td></td><td>OOM 的边界</td></tr>
+        <tr><td>nanoGPT 每次迭代耗时 / 最终 loss</td><td></td><td></td><td></td></tr>
+      </tbody>
+    </table>
+
+    <h3>阶段 2（单卡推理）</h3>
+    <table>
+      <thead><tr><th>测试</th><th>结果</th><th>备注</th></tr></thead>
+      <tbody>
+        <tr><td>模型名 / 量化 / 文件大小</td><td>Meta-Llama-3.1-8B-Instruct / Q4_K_M / 4.58 GiB（4.92 GB）</td><td>8.03 B 参数；ubuntu2；经 hf-mirror 下载</td></tr>
+        <tr><td>GPU：pp512 / tg128（tokens/s）</td><td>970.33 / 46.30</td><td>ubuntu2，<code>-ngl 99</code>；需要 <code>GGML_CUDA_COMPRESSION_MODE=none</code></td></tr>
+        <tr><td>CPU：pp512 / tg128（tokens/s）</td><td>375.81 / 6.52</td><td>ubuntu2，<code>-ngl 0</code>，8 vCPU；GPU 对 CPU：预填充 2.6 倍，生成 7.1 倍</td></tr>
+        <tr><td><code>-c</code> 4096 / 16384 时的显存</td><td></td><td>8B 模型最长能开到多少</td></tr>
+        <tr><td>HTTP 接口调用</td><td></td><td>从 Mac 调通与否</td></tr>
+      </tbody>
+    </table>
+
+    <h3>阶段 3（双节点 DDP）</h3>
+    <table>
+      <thead><tr><th>模型 / bs</th><th>A. RoCE</th><th>B. TCP 数据网</th><th>C. TCP 管理网</th><th>D. Gloo</th><th>单卡基线</th></tr></thead>
+      <tbody>
+        <tr><td>ResNet-18 / 128（global img/s）</td><td></td><td></td><td></td><td></td><td></td></tr>
+        <tr><td>ResNet-18 / 32</td><td></td><td></td><td></td><td></td><td></td></tr>
+        <tr><td>ResNet-50 / 32</td><td></td><td></td><td></td><td></td><td></td></tr>
+        <tr><td>扩展效率（ResNet-18 / 128，A 组）</td><td></td><td></td><td></td><td></td><td>—</td></tr>
+      </tbody>
+    </table>
+
+    <h3>阶段 4（RPC 分布式推理）</h3>
+    <table>
+      <thead><tr><th>测试</th><th>tg128（tokens/s）</th><th>备注</th></tr></thead>
+      <tbody>
+        <tr><td>A. 单卡 8B Q4</td><td></td><td></td></tr>
+        <tr><td>B. 8B Q4，RPC 拆到两台（数据网）</td><td></td><td></td></tr>
+        <tr><td>C. 大模型（约 20 GB），RPC 拆到两台</td><td></td><td>模型名和大小</td></tr>
+        <tr><td>D. 8B Q4，RPC 走管理网</td><td></td><td></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section" id="appx-risk">
+  <div class="section-header">附录 C：风险与注意事项</div>
+  <div class="section-content">
+    <table>
+      <thead><tr><th>风险</th><th>表现</th><th>处理</th></tr></thead>
+      <tbody>
+        <tr><td><span class="badge badge-risk">高</span> PyTorch 新版不含 sm_61</td><td><code>no kernel image is available</code></td><td>换用仍含 Pascal 的旧版本，装完必须验证 <code>arch list</code>（0.4）</td></tr>
+        <tr><td><span class="badge badge-risk">高</span> 磁盘写满</td><td>pip 或 apt 报 <code>No space left on device</code>，之前装 CUDA 时已经遇到过</td><td>阶段 0.1 先扩根分区；用不到的模型和 venv 及时删</td></tr>
+        <tr><td><span class="badge badge-risk">高</span> DLS 关机太久</td><td>许可过期，vGPU 降级，CUDA 可能停止</td><td>每天先开 dls 再开两台 Linux；DLS 连续离线不要超过一个租期（约 24 小时）</td></tr>
+        <tr><td><span class="badge badge-risk">中</span> 内核或驱动被升级</td><td>DKMS 重新编译失败，网卡或 GPU 不可用</td><td>不要 <code>apt full-upgrade</code>；固定在 6.8.0-151；升级前确认 nvidia 535 与 DOCA 3.6 的 DKMS 兼容</td></tr>
+        <tr><td><span class="badge badge-risk">中</span> 虚机无法做快照</td><td>带 PCIe 直通设备的虚机，ESXi 通常不支持快照</td><td>大改动前自己备份 <code>~/lab</code>、<code>.vmx</code> 和关键配置；这一点我没有在你的 ESXi 上验证</td></tr>
+        <tr><td><span class="badge badge-risk">中</span> GitHub、Hugging Face、PyTorch 下载慢</td><td><code>git clone</code> 卡住，<code>pip</code> 超时</td><td>在能访问的那台机器或 Mac 上下载，再 <code>scp</code> 或 <code>rsync</code>；Hugging Face 用镜像站</td></tr>
+        <tr><td><span class="badge badge-risk">中</span> 暴露无认证的服务</td><td><code>llama-server</code> 和 <code>rpc-server</code> 没有认证</td><td>只在实验网络里开，用完停掉；<code>rpc-server</code> 只绑数据网</td></tr>
+        <tr><td><span class="badge badge-risk">低</span> 评估许可到期</td><td>2027-02-22 之后无法获取许可</td><td>第二次评估需要联系 NVIDIA 销售，提前安排</td></tr>
+        <tr><td><span class="badge badge-risk">低</span> 性能数字不具代表性</td><td>吞吐低、通信占比高</td><td>P40 老、vGPU 时间片、无 GDR、虚拟网络，这些数字只用于理解原理，不用于选型</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section" id="appx-day">
+  <div class="section-header">附录 D：2026-12-09 实验日志</div>
+  <div class="section-content">
+    <p>这一天的目标是把阶段 0 打通、在 ubuntu1 上建立阶段 1 的单卡训练基线，并开始准备 ubuntu2。下面按时间顺序记录做了什么、遇到什么问题、得到什么数据，细节见各阶段小节。</p>
+
+    <h3>一、时间线</h3>
+    <table>
+      <thead><tr><th>时间（约）</th><th>机器</th><th>做了什么</th><th>结果</th></tr></thead>
+      <tbody>
+        <tr><td>15:29</td><td>ubuntu1</td><td>检查根分区 <code>df -h /</code>、<code>sudo vgs</code>、<code>sudo lvs</code>；执行 <code>lvextend -r -l +100%FREE</code>（见 0.1）</td><td>卷组空闲 23.47 GB；扩容后根分区 47G，可用约 31G。ubuntu2 同样扩到 47G</td></tr>
+        <tr><td>16:34</td><td>ubuntu1、ubuntu2</td><td>两台内存已改为 16 GB；在 ESXi 上检查 vmx（见 0.2）</td><td><code>memSize</code> 和 <code>sched.mem.min</code> 均为 16384；<strong>发现 <code>pciPassthru1</code> 的 <code>present</code>、<code>vgpu</code>、<code>virtualDev</code> 三行丢失</strong></td></tr>
+        <tr><td>16:36</td><td>ubuntu1</td><td>补回三行，<code>reload</code> 后开机（Vmid 103）</td><td>宿主机 <code>nvidia-smi vgpu</code> 出现实例；虚机内 GRID P40-12Q，12288 MiB，Licensed，到期 2026-12-10 08:36:23 GMT；根分区 47G；内存 15 GiB</td></tr>
+        <tr><td>16:38</td><td>ubuntu2</td><td>同样补回三行，开机（Vmid 104）</td><td>两台实例都在；Licensed，到期 2026-12-10 08:39:13 GMT；根分区 47G；内存 15 GiB</td></tr>
+        <tr><td>16:49</td><td>ubuntu1</td><td>建 venv，安装 PyTorch，运行 <code>check_torch.py</code> 和 <code>check_kernels.py</code>（见 0.3、0.4）</td><td>torch 2.14.1+cu126，<code>arch list</code> 无 sm_61 但有 sm_60，实际可用；卷积、反向、FP16、cuDNN 全部通过</td></tr>
+        <tr><td>16:51</td><td>ubuntu1</td><td>运行 <code>bench_matmul.py</code>（见 0.5）</td><td>FP32 8.83 TFLOPS，FP16 10.06 TFLOPS，和预期的"FP16 很慢"不符</td></tr>
+        <tr><td>16:56</td><td>ubuntu1</td><td>补建 <code>train_cifar.py</code>（1.1），<code>py_compile</code> 语法检查</td><td>syntax ok</td></tr>
+        <tr><td>17:00 到 17:09</td><td>ubuntu2</td><td>建 venv 失败，排查 <code>python3-venv</code> 和 apt 404</td><td><code>sudo apt update</code> 后装成功（见 0.3 的故障说明）</td></tr>
+        <tr><td>17:09</td><td>ubuntu1</td><td>单卡 ResNet-18 训练基线（1.2），4 vCPU</td><td>epoch 1 到 3 约 5400 到 5600 img/s，峰值显存 3.07 GiB</td></tr>
+        <tr><td>19:23 到 19:33</td><td>ubuntu1</td><td>用 <code>dmon</code> 和 <code>htop</code> 判断瓶颈（见 0.6.1）</td><td>清理 3 个残留 <code>dmon</code> 进程后重采：GPU <code>sm</code> 平均 58.2%，CPU 4 个核 75% 到 98%，判定为 CPU 瓶颈</td></tr>
+        <tr><td>19:33</td><td>ubuntu1</td><td>混合精度对比（ResNet-18，4 vCPU）</td><td>FP32 约 5403，AMP 约 5634 img/s，差异在波动范围内，对比被 CPU 瓶颈掩盖</td></tr>
+        <tr><td>19:36</td><td>ESXi</td><td><code>esxcli hardware cpu global get</code>（见 0.6.2）</td><td>2 个插槽，36 核，72 线程</td></tr>
+        <tr><td>19:38 到 19:39</td><td>ubuntu2</td><td>PyTorch 安装时 SSH 中断，检查安装状态</td><td>pip 进程已不在，torch 2.14.1+cu126、torchvision 0.29.1 和全部 <code>nvidia-*</code> 依赖都在，<code>import torch</code> 为 <code>True</code>，<code>pip check</code> 无问题，安装完整</td></tr>
+        <tr><td>19:46</td><td>ubuntu1</td><td>vCPU 改为 8，<code>--workers 6</code>（见 0.6）</td><td>epoch 1 到 3 约 8676 img/s，较 4 vCPU 提高约 60%</td></tr>
+        <tr><td>19:47</td><td>ubuntu1</td><td>8 vCPU 下 <code>dmon</code> 采样</td><td><code>sm</code> 约 93%，GPU 接近满负荷</td></tr>
+        <tr><td>19:52</td><td>ubuntu1</td><td>ResNet-50 的 FP32 与 AMP 对比（bs=64，GPU 为瓶颈）</td><td>FP32 约 1986 img/s，AMP 约 1570 img/s，AMP 慢约 21%</td></tr>
+        <tr><td>19:54</td><td>ubuntu2</td><td>准备做 8 vCPU 和单卡基线</td><td>进行中</td></tr>
+      </tbody>
+    </table>
+
+    <h3>二、实测数据汇总（ubuntu1）</h3>
+    <table>
+      <thead><tr><th>项目</th><th>数值</th><th>备注</th></tr></thead>
+      <tbody>
+        <tr><td>根分区</td><td>23 GB → 47 GB</td><td>LVM 在线扩容，不需重启</td></tr>
+        <tr><td>内存</td><td>10 GB → 16 GB</td><td>需保持 Reserve all guest memory</td></tr>
+        <tr><td>vCPU</td><td>4 → 8</td><td>1 个插槽 × 8 核</td></tr>
+        <tr><td>PyTorch</td><td>2.14.1+cu126，torchvision 0.29.1</td><td>自带 cuDNN 9.10.2、NCCL 2.29.3</td></tr>
+        <tr><td>GPU 架构支持</td><td><code>sm_50</code>、<code>sm_60</code>、<code>sm_70</code>、<code>sm_75</code>、<code>sm_80</code>、<code>sm_86</code>、<code>sm_90</code></td><td>无 <code>sm_61</code>，靠 <code>sm_60</code> 的兼容规则运行</td></tr>
+        <tr><td>矩阵乘 4096×4096</td><td>FP32 8.83 TFLOPS；FP16 10.06 TFLOPS</td><td>FP32 约为理论峰值 12 TFLOPS 的 74%</td></tr>
+        <tr><td>ResNet-18，bs=128，4 vCPU，FP32</td><td>约 5403 到 5590 img/s</td><td>峰值显存 3.07 GiB；<code>sm</code> 58.2%</td></tr>
+        <tr><td>ResNet-18，bs=128，4 vCPU，AMP</td><td>约 5634 img/s</td><td>峰值显存 3.05 GiB；被 CPU 瓶颈掩盖</td></tr>
+        <tr><td>ResNet-18，bs=128，8 vCPU，FP32</td><td>约 8676 img/s</td><td><code>sm</code> 约 93%</td></tr>
+        <tr><td>ResNet-50，bs=64，8 vCPU，FP32</td><td>约 1986 img/s</td><td>峰值显存 5.19 GiB</td></tr>
+        <tr><td>ResNet-50，bs=64，8 vCPU，AMP</td><td>约 1570 img/s</td><td>峰值显存 5.15 GiB；约为 FP32 的 79%</td></tr>
+      </tbody>
+    </table>
+
+    <h3>三、遇到的问题与处理</h3>
+    <table>
+      <thead><tr><th>问题</th><th>现象</th><th>原因</th><th>处理</th></tr></thead>
+      <tbody>
+        <tr><td>改内存后 vGPU 参数丢失</td><td>vmx 里 <code>pciPassthru1</code> 只剩 <code>fbSizeMB</code></td><td>在 Host Client 里保存配置时手动加的参数被清掉（机制未核实）</td><td>用 <code>echo &gt;&gt;</code> 补回三行，<code>reload</code> 后开机；之后每次改配置都先检查</td></tr>
+        <tr><td>ubuntu2 的 venv 创建失败</td><td><code>Failing command: …/venv/bin/python3</code>，<code>activate</code> 不存在，<code>pip</code> 找不到</td><td><code>python3-venv</code> 没装上</td><td>安装后 <code>rm -rf ~/venv</code> 再重建（见 0.3）</td></tr>
+        <tr><td>apt 报 404</td><td><code>libexpat1-dev</code> 的旧版本下载 404</td><td>软件索引过期，和镜像不同步</td><td>先 <code>sudo apt update</code> 再安装</td></tr>
+        <tr><td>SSH 中断，不知道安装进度</td><td>PyTorch 下载一半断线</td><td>网络中断</td><td>用 <code>pgrep</code>、<code>pip list</code>、<code>import torch</code>、<code>pip check</code> 判断，结果是安装已完整；以后长任务放进 <code>tmux</code></td></tr>
+        <tr><td>预期写错：<code>sm_61</code> 必须在 <code>arch list</code> 里</td><td>实际没有 <code>sm_61</code> 却能运行</td><td>CUDA 二进制兼容：同大版本下 <code>sm_60</code> 的代码可在 <code>sm_61</code> 上运行</td><td>通过标准改为 <code>sm_60</code> 或 <code>sm_61</code> 均可，以实际算出结果为准</td></tr>
+        <tr><td>预期写错：FP16 很慢</td><td>矩阵乘 FP16 反而略快</td><td>cuBLAS 对 FP16 走了不同的路径（未核实）</td><td>手册 0.5 改为实测值；是否有收益交给训练实测</td></tr>
+        <tr><td>漏做 1.1</td><td>直接让你运行 <code>train_cifar.py</code>，文件不存在</td><td>步骤跳过</td><td>补建脚本，<code>py_compile</code> 检查语法</td></tr>
+        <tr><td>第一次 <code>dmon</code> 采样无效</td><td><code>fb</code> 只有 430 MB，与 3.07 GiB 峰值对不上；htop 里没有训练进程</td><td>采样时训练没在跑，并且残留 3 个旧的 <code>dmon</code> 进程</td><td><code>pkill</code> 清理后按"A 训练、B 采样、C htop"重新采集</td></tr>
+        <tr><td>ResNet-18 的 AMP 对比无结论</td><td>FP32 与 AMP 差异约 4%</td><td>CPU 是瓶颈，GPU 快慢被掩盖</td><td>加到 8 vCPU，再用 ResNet-50 对比</td></tr>
+      </tbody>
+    </table>
+
+    <h3>四、结论与经验</h3>
+    <ul>
+      <li><strong>先判断瓶颈再优化：</strong>GPU 利用率低不代表 GPU 不行，要同时看 CPU。一次 <code>dmon</code> 加一次 <code>htop</code> 就能区分。</li>
+      <li><strong>改虚机配置后立刻检查 vGPU 参数：</strong><code>grep -i pciPassthru1</code> 要看到 4 行。</li>
+      <li><strong>P40 上训练默认用 FP32：</strong>GPU 成为瓶颈后，ResNet-50 上混合精度比 FP32 慢约 21%，显存也几乎没有省。</li>
+      <li><strong>每台机器要单独做基线：</strong>两台虚机资源必须一致（vCPU、内存），阶段 3 的扩展效率才可信。</li>
+      <li><strong>长命令放进 <code>tmux</code>：</strong>SSH 断开不会中断安装、编译或训练。</li>
+      <li><strong>数据要对得上才有用：</strong>采样、截图和训练输出必须来自同一次运行。</li>
+    </ul>
+
+    <h3>五、未完成与下一步</h3>
+    <table>
+      <thead><tr><th>事项</th><th>状态</th></tr></thead>
+      <tbody>
+        <tr><td>ubuntu2 改为 8 vCPU，检查 <code>pciPassthru1</code>，<code>nproc</code> 验证</td><td><span class="badge badge-todo">进行中</span></td></tr>
+        <tr><td>ubuntu2 跑 <code>check_torch.py</code>、<code>check_kernels.py</code>、<code>bench_matmul.py</code> 和单卡 ResNet-18 基线（<code>--workers 6</code>）</td><td><span class="badge badge-todo">待做</span></td></tr>
+        <tr><td>1.4 batch size 扫描（8 vCPU 下重做，看吞吐和显存边界）</td><td><span class="badge badge-todo">待做</span></td></tr>
+        <tr><td>1.5 nanoGPT</td><td><span class="badge badge-todo">待做</span></td></tr>
+        <tr><td>阶段 2：llama.cpp 单卡推理</td><td><span class="badge badge-todo">待做</span></td></tr>
+        <tr><td>阶段 3：双节点 DDP（要等两台基线对齐后再做）</td><td><span class="badge badge-todo">待做</span></td></tr>
+        <tr><td>T10：重启后许可恢复的单独记录（实验手册 11 节）</td><td><span class="badge badge-todo">待做</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section" id="appx-day2">
+  <div class="section-header">附录 E：2026-12-10 实验日志</div>
+  <div class="section-content">
+    <p>这一天的目标是确认过夜关机后的开机和许可状态，把 ubuntu2 的 vCPU 改成 8，让两台虚机的配置对齐。</p>
+
+    <h3>一、时间线</h3>
+    <table>
+      <thead><tr><th>时间（约）</th><th>机器</th><th>做了什么</th><th>结果</th></tr></thead>
+      <tbody>
+        <tr><td>09:30 到 09:54</td><td>dls、ubuntu1、ubuntu2</td><td>前一晚全部关机；早上先开 dls，确认正常后再开 ubuntu1 和 ubuntu2（实验手册 8.3 的顺序）</td><td>两台开机后 <code>nvidia-smi</code> 都显示 GRID P40-12Q，12288 MiB，许可 Licensed。ubuntu1 到期 2026-12-11 1:30:56 GMT；ubuntu2 到期 2026-12-10 12:15:14 GMT。<strong>T10 通过</strong>，已记录到实验手册 11.1</td></tr>
+        <tr><td>09:54</td><td>ubuntu1、ubuntu2</td><td>检查 <code>nproc</code></td><td>ubuntu1 为 8（上一天已改）；ubuntu2 为 4（还没改）</td></tr>
+        <tr><td>10:06</td><td>ESXi（ubuntu2，Vmid 104）</td><td>ubuntu2 关机，在 Host Client 里把 CPU 改为 8，Cores per Socket 8；检查 vmx</td><td><code>numvcpus = "8"</code>，<code>cpuid.coresPerSocket = "8"</code>；<strong><code>pciPassthru1</code> 又只剩 <code>fbSizeMB</code></strong>（第 3 次出现）。用 <code>grep -c 'pciPassthru1.fbSizeMB = "12288"$'</code> 确认这一行本身是完整的</td></tr>
+        <tr><td>10:14</td><td>ubuntu2</td><td>补回三行，<code>reload</code> 后开机（<code>vim-cmd vmsvc/reload 104</code>、<code>power.on 104</code>）</td><td>GRID P40-12Q，12288 MiB，<code>Licensed (Expiry: 2026-12-11 2:7:32 GMT)</code>，<code>nproc</code> 为 8。两台配置对齐：8 vCPU、16 GB 内存、47G 根分区、vGPU 和许可正常</td></tr>
+      </tbody>
+    </table>
+
+    <h3>二、T10 结论</h3>
+    <ul>
+      <li>前一晚全部关机，早上按"先 dls、后两台 Linux"的顺序启动，两台许可都自动恢复为 <code>Licensed</code>，不需要手工重启 <code>nvidia-gridd</code>。</li>
+      <li>没有测试的情形：Linux 虚机先于 dls 启动；dls 离线超过一个租期（24 小时）。</li>
+      <li>这个结果说明开机顺序的做法是有效的，已写进实验手册 11 和 11.1。</li>
+    </ul>
+
+    <h3>三、问题</h3>
+    <table>
+      <thead><tr><th>问题</th><th>现象</th><th>处理</th></tr></thead>
+      <tbody>
+        <tr><td>vGPU 参数在 Host Client 改配置后又丢失</td><td>改 ubuntu2 的 CPU 后，<code>pciPassthru1</code> 只剩 <code>fbSizeMB</code></td><td>补回三行（<code>present</code>、<code>vgpu</code>、<code>virtualDev</code>），<code>reload</code> 后开机。每次改完配置先检查再开机</td></tr>
+        <tr><td>vmx 里 <code>fbSizeMB</code> 一行看起来缺引号</td><td>粘贴的输出里末尾是 <code>"12288</code></td><td>用 <code>grep -c 'pciPassthru1.fbSizeMB = "12288"$' 文件</code> 确认：返回 1 表示这一行完整，是复制时被截断。这个 <code>grep -c</code> 返回匹配的行数，<code>$</code> 表示匹配到行尾</td></tr>
+      </tbody>
+    </table>
+
+    <h3>四、下一步</h3>
+    <table>
+      <thead><tr><th>事项</th><th>状态</th></tr></thead>
+      <tbody>
+        <tr><td>ubuntu2：运行 <code>check_torch.py</code>、<code>check_kernels.py</code>、<code>bench_matmul.py</code></td><td><span class="badge badge-ok">已完成</span> 与 ubuntu1 一致：torch 2.14.1+cu126，matmul / conv / cudnn 通过；FP32 8.83、FP16 10.05 TFLOPS</td></tr>
+        <tr><td>ubuntu2：ResNet-18 单卡基线（<code>--workers 6</code>）</td><td><span class="badge badge-ok">已完成</span> epoch 1 到 3 约 8260 img/s（8451、8262、8068），峰值显存 3.07 GiB；与 ubuntu1 的约 8676 相差约 5%</td></tr>
+        <tr><td>1.4 batch size 扫描、1.5 nanoGPT</td><td><span class="badge badge-todo">待做</span></td></tr>
+        <tr><td>阶段 2 与阶段 3</td><td><span class="badge badge-todo">待做</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section" id="appx-day3">
+  <div class="section-header">附录 F：2026-12-11 实验日志</div>
+  <div class="section-content">
+    <p>这一天的目标是完成阶段 1 的 nanoGPT，并在 ubuntu2 上完成阶段 2 的 llama.cpp 编译、模型下载和测速。全部操作在 ubuntu2 上，ubuntu1 今天没有动。时间为北京时间，是根据对话时间点估计的，仅作参考。</p>
+
+    <h3>一、时间线</h3>
+    <table>
+      <thead><tr><th>时间（约）</th><th>做了什么</th><th>结果</th></tr></thead>
+      <tbody>
+        <tr><td>14:00</td><td>检查 ubuntu2 许可</td><td><code>Licensed (Expiry: 2026-12-12 6:19:53 GMT)</code></td></tr>
+        <tr><td>14:00 到 16:00</td><td>整理手册知识部分：GDR、HBM / NVLink / GDR、NCCL 拓扑，加三张 SVG 图（K10 到 K12）；tmux、dmon（K13、K14）</td><td>手册新增知识条目</td></tr>
+        <tr><td>16:24</td><td>nanoGPT：克隆仓库，<code>prepare.py</code> 准备莎士比亚数据</td><td>生成 <code>train.bin</code>、<code>val.bin</code>、<code>meta.pkl</code></td></tr>
+        <tr><td>16:31 到 16:40</td><td>nanoGPT 训练 2000 步（tmux）</td><td>稳态约 230 ms/步；step 0：train 4.287 / val 4.282；step 2000：train 1.075 / val 1.456</td></tr>
+        <tr><td>16:43</td><td>tmux 终端被误关</td><td>tmux 会话消失，500、1000、1500 步的评估行丢失；<code>ckpt.pt</code> 仍在</td></tr>
+        <tr><td>16:46 到 16:50</td><td><code>sample.py</code> 生成文本</td><td>先后遇到 <code>python: command not found</code>（venv 未激活）、<code>No module named 'tiktoken'</code>；补装后生成 10 段莎士比亚风格文本</td></tr>
+        <tr><td>16:54</td><td>读取 <code>ckpt.pt</code> 里保存的配置</td><td><code>max_iters=2000</code>、<code>lr_decay_iters=2000</code>、<code>iter_num=2000</code>、<code>best_val_loss=1.4562</code></td></tr>
+        <tr><td>16:56</td><td>检查 DLS 和 cuBLAS</td><td>DLS 返回 <code>HTTP/2 200</code>；系统里没有 cuBLAS，安装 <code>libcublas-dev-12-9</code></td></tr>
+        <tr><td>17:00 到 18:35</td><td>编译 llama.cpp（tmux，<code>-j4</code>）</td><td>编译成功；中途 SSH 断开，不影响（编译在 tmux 里）。<code>--list-devices</code> 看到 <code>CUDA0: GRID P40-12Q</code></td></tr>
+        <tr><td>18:37 到 18:40</td><td>下载模型</td><td><code>hf-mirror.com</code> 可用，<code>huggingface.co</code> 不通；下载 <code>Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf</code>，4.6G</td></tr>
+        <tr><td>18:42</td><td>运行 <code>llama-cli</code></td><td>崩溃：<code>CUDA error: device kernel image is invalid</code></td></tr>
+        <tr><td>18:44 到 18:57</td><td>关闭 GPU 代码压缩，重新编译</td><td><code>GGML_CUDA_COMPRESSION_MODE=none</code> 后 <code>llama-bench</code> 正常</td></tr>
+        <tr><td>18:59 到 19:04</td><td><code>llama-cli</code> 问答；CPU 对比；生成时看显存</td><td>问答正常；CPU 对比见下；显存 5204 MiB，GPU 利用率约 94%</td></tr>
+      </tbody>
+    </table>
+
+    <h3>二、结果汇总</h3>
+    <table>
+      <thead><tr><th>项目</th><th>结果</th></tr></thead>
+      <tbody>
+        <tr><td>nanoGPT（字符级，约 10.65M 参数，FP32，2000 步）</td><td>val loss 1.456，train loss 1.075；稳态约 230 ms/步，约 7.1 万字符/秒；过拟合差距约 0.38</td></tr>
+        <tr><td>llama.cpp 编译</td><td>CUDA 12.9，sm_61，<code>FORCE_MMQ=ON</code>，<code>CUDA_F16=OFF</code>，<code>COMPRESSION_MODE=none</code></td></tr>
+        <tr><td>GPU 推理（Llama 3.1 8B Q4_K_M，<code>-ngl 99</code>）</td><td>pp512 970.33 t/s，tg128 46.30 t/s</td></tr>
+        <tr><td>CPU 推理（<code>-ngl 0</code>，8 vCPU）</td><td>pp512 375.81 t/s，tg128 6.52 t/s</td></tr>
+        <tr><td>GPU 对 CPU</td><td>预填充约 2.6 倍，生成约 7.1 倍</td></tr>
+        <tr><td><code>llama-cli</code> 实际问答</td><td>提示词约 354 到 414 t/s，生成约 45 t/s</td></tr>
+        <tr><td>生成时的资源占用</td><td>显存 5204 MiB / 12288 MiB，GPU 利用率约 94%</td></tr>
+      </tbody>
+    </table>
+
+    <h3>三、遇到的问题与处理</h3>
+    <table>
+      <thead><tr><th>问题</th><th>现象</th><th>处理</th></tr></thead>
+      <tbody>
+        <tr><td>tmux 终端误关</td><td><code>tmux ls</code> 显示 <code>no server running</code></td><td>训练已结束，<code>ckpt.pt</code> 在，直接生成文本；评估行丢失，以后训练输出 <code>tee</code> 到文件（已写进 1.5）</td></tr>
+        <tr><td>新终端里 <code>python</code> 找不到</td><td><code>Command 'python' not found</code></td><td><code>source ~/venv/bin/activate</code></td></tr>
+        <tr><td><code>sample.py</code> 缺依赖</td><td><code>ModuleNotFoundError: No module named 'tiktoken'</code></td><td><code>pip install tiktoken</code>；已补进手册 1.5 的安装命令</td></tr>
+        <tr><td>手册 1.5 的命令与实际不一致</td><td>手册没有 <code>--lr_decay_iters=2000</code></td><td>读 <code>ckpt.pt</code> 里的 config 确认实际用了；已修正手册</td></tr>
+        <tr><td>系统没有 cuBLAS</td><td><code>ldconfig</code> 和 <code>dpkg</code> 都没有 cublas</td><td><code>sudo apt install build-essential cmake git libcublas-dev-12-9</code>（不要装 13.x）</td></tr>
+        <tr><td>SSH 断开</td><td>编译进行中，终端与服务器之间的连接断了</td><td>编译在 tmux 里，不受影响；重连后用 <code>pgrep</code>、<code>ls build/bin</code> 判断是否完成</td></tr>
+        <tr><td><code>llama-cli</code> 崩溃</td><td><code>CUDA error: device kernel image is invalid</code></td><td>关闭 GPU 代码压缩：<code>-DGGML_CUDA_COMPRESSION_MODE=none</code>，重新编译（见 2.1）</td></tr>
+        <tr><td><code>-no-cnv</code> 不识别</td><td><code>error: invalid argument: -no-cnv</code></td><td>当前版本改用 <code>-st</code> 和 <code>--no-display-prompt</code></td></tr>
+        <tr><td><code>llama-cli</code> 日志没有 <code>offloaded</code> 行</td><td><code>tee</code> 到文件后，grep 不到 <code>offload</code>、<code>CUDA</code></td><td>原因没有查清；改用 <code>nvidia-smi</code> 的显存和利用率确认模型在 GPU 上</td></tr>
+      </tbody>
+    </table>
+
+    <h3>四、今天更正过的说法</h3>
+    <ul>
+      <li>1.4 里「benchmark 关闭时启发式选的算法不是最快的」：两组数据只跑了 1 个 epoch，且互相矛盾，已改为「数据有矛盾，需要稳态重测」。</li>
+      <li>「预填充 970 t/s 折算 15.6 TFLOPS，超过 FP32 峰值，所以走的是 INT8 路径」：对量化模型这个换算不成立，已更正。</li>
+      <li>手册 1.5 的训练命令缺 <code>--lr_decay_iters=2000</code>，已修正。</li>
+    </ul>
+
+    <h3>五、收尾：关机与明天开机</h3>
+    <ul>
+      <li><strong>关机顺序：</strong>先在 ubuntu1 和 ubuntu2 里 <code>sudo shutdown -h now</code>，最后再关 dls。在 ESXi 里用「Shut down guest」，不要直接「Power off」。</li>
+      <li><strong>数据不会丢：</strong>代码和结果都在磁盘上（<code>~/lab</code>、<code>~/models</code>、<code>~/venv</code>）。tmux 会话和终端里的东西不会保留，但今天的结果都已经记在这份手册里。</li>
+      <li><strong>开机顺序：</strong>先开 dls，等 <code>curl -k -I https://192.168.50.169/</code> 返回 <code>HTTP/2 200</code>，再开 ubuntu1 和 ubuntu2。T10 已验证这样开机后许可会自动恢复。</li>
+      <li><strong>开机后第一件事：</strong><code>nvidia-smi -q | grep -i -A2 license</code>，应为 <code>Licensed</code>。今天没有改过任何虚机配置，vmx 里的 <code>pciPassthru1</code> 三行应该还在；如果以后在 Host Client 里改了配置，开机前先检查这三行。</li>
+    </ul>
+
+    <h3>六、下一步</h3>
+    <table>
+      <thead><tr><th>事项</th><th>状态</th></tr></thead>
+      <tbody>
+        <tr><td>1.4 batch size 扫描在 ubuntu1 上重做；benchmark 开关的稳态重测</td><td><span class="badge badge-todo">待做（可选）</span></td></tr>
+        <tr><td>2.4 上下文长度与显存（<code>-c 4096</code>、<code>-c 16384</code>）</td><td><span class="badge badge-todo">待做</span></td></tr>
+        <tr><td>2.5 起 OpenAI 兼容的 HTTP 服务，并从 Mac 调用</td><td><span class="badge badge-todo">待做</span></td></tr>
+        <tr><td>ubuntu1 上安装 cuBLAS 并编译 llama.cpp（阶段 4 要用，记得加 <code>-DGGML_CUDA_COMPRESSION_MODE=none</code>）</td><td><span class="badge badge-todo">待做</span></td></tr>
+        <tr><td>8 vCPU 下重跑 T9 的 <code>all_reduce_perf</code>，对齐两台基线</td><td><span class="badge badge-todo">待做</span></td></tr>
+        <tr><td>阶段 3：双节点 DDP</td><td><span class="badge badge-todo">待做</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section" id="appx-day4">
+  <div class="section-header">附录 G：2026-12-12 学习记录</div>
+  <div class="section-content">
+    <p>这一天<strong>没有开机，没有做任何实验操作</strong>，全部是围绕手册内容的知识问答。ubuntu1、ubuntu2、dls 都保持关机状态，下面没有新的实测数据。问答内容已整理进知识一节，这里只列索引。</p>
+
+    <h3>一、问答索引</h3>
+    <table>
+      <thead><tr><th>问题</th><th>要点</th><th>记在哪里</th></tr></thead>
+      <tbody>
+        <tr><td>ResNet-18、ResNet-50、AMP、batch size 扫描是干啥的，手册里有吗</td><td>这些内容分散在 1.1 到 1.4 的实验里，没有统一的解释；已补一个汇总条目，并写明每个概念在手册哪里用到</td><td>K20</td></tr>
+        <tr><td>啥叫梯度</td><td>损失对参数的导数；梯度下降的最小例子；每个参数一个梯度；梯度占显存；与 AMP 的 GradScaler 的关系</td><td>K21</td></tr>
+        <tr><td>为啥要装 PyTorch，它是干啥的</td><td>深度学习框架：张量、GPU 计算、自动求导、优化器、数据加载、分布式；软件栈位置；pip 包自带 cuDNN 和 NCCL；llama.cpp 不依赖它</td><td>K22</td></tr>
+        <tr><td><code>nccl: (2, 29, 3)</code>、<code>matmul ok: (4096, 4096)</code> 为啥是 4096；这个结果说明啥</td><td>4096 是随手选的矩阵边长；NCCL 那行只是 PyTorch 自带的版本号；整份输出说明 PyTorch 能用这张卡，但只验证了 cuBLAS，没有验证卷积和多卡通信</td><td>K4（新增两条）；0.4 的原有记录</td></tr>
+        <tr><td>啥叫卷积、反向传播</td><td>卷积的滑窗加权求和和参数计算；前向与反向、链式法则的数值例子；与显存和 cuDNN 的关系</td><td>K23</td></tr>
+        <tr><td>为啥会有损失；训练的目的就是减少 loss</td><td>损失把「错多少」变成可求梯度的数字；为什么不用准确率；随机基线与困惑度；训练的真正目的是验证 loss 低，不是单纯降训练 loss</td><td>K24</td></tr>
+        <tr><td>精度对训练的影响</td><td>FP32、FP16、BF16 的范围与精度；下溢、上溢、小更新被吞；AMP 的做法；P40 上 AMP 反而慢约 21%</td><td>K25</td></tr>
+        <tr><td>NUMA、虚拟 NUMA、两台虚机是否跨 NUMA、多卡训练是否跨 NUMA、网卡在哪个 NUMA</td><td>概念与影响；网卡和 P40 都在节点 0；虚机实际落在哪个节点还没确认；检查命令和可选的优化方式</td><td>K26；0.6.3 已修订</td></tr>
+      </tbody>
+    </table>
+
+    <h3>二、今天更正过的说法</h3>
+    <ul>
+      <li>回答「网卡在哪个 NUMA」之前，我曾说网卡的 NUMA 节点「我们没有记录过」。这是错的：ubuntu1 和 ubuntu2 的 vmx 里都有 <code>pciPassthru0.pxm = "0"</code>，<code>pciPassthru0</code> 就是网卡。已在 0.6.3 和 K26 里写明。</li>
+    </ul>
+
+    <h3>三、新产生的待确认项</h3>
+    <table>
+      <thead><tr><th>事项</th><th>怎么确认</th><th>状态</th></tr></thead>
+      <tbody>
+        <tr><td>两台虚机的 vCPU 和内存实际落在哪个物理 NUMA 节点</td><td>ESXi 上 <code>esxtop</code>，按 <code>m</code> 进入内存视图，看 <code>NHN</code> 和 <code>N%L</code>（见 K26）</td><td><span class="badge badge-todo">待做（下次开机后）</span></td></tr>
+        <tr><td>vCPU 超过 8 才默认启用 vNUMA（<code>numa.vcpu.min</code> 默认 9）</td><td>查 ESXi 文档，或在虚机里用 <code>lscpu</code> 看 NUMA 节点数</td><td><span class="badge badge-todo">未核实</span></td></tr>
+        <tr><td>两台虚机同时训练时，共用同一张 P40 的分时影响</td><td>阶段 3 双节点训练时，对比单独跑和同时跑的吞吐</td><td><span class="badge badge-todo">阶段 3 实测</span></td></tr>
+        <tr><td>Pascal 是否支持 BF16；FP16 与 BF16 的位数分配</td><td>查 NVIDIA 文档，或在 P40 上试 <code>torch.bfloat16</code></td><td><span class="badge badge-todo">凭记忆，未核实</span></td></tr>
+      </tbody>
+    </table>
+
+    <h3>四、下次开机的实验清单</h3>
+    <p>实验侧的下一步没有变化，见附录 F 第六节：1.4 的稳态重测、2.4 上下文长度与显存、2.5 HTTP 服务、ubuntu1 编译 llama.cpp、8 vCPU 重跑 T9、阶段 3 双节点 DDP。开机顺序和第一件事仍按附录 F 第五节：先开 dls，等 <code>HTTP/2 200</code>，再开 ubuntu1 和 ubuntu2，然后检查 <code>Licensed</code>。</p>
+  </div>
+</section>
+
+<div class="footer">P40 AI 训练与推理学习手册 v0.4 · 2026-12-12 · 阶段 0、阶段 1 和阶段 2 的 2.1 到 2.3 已实测，其余命令未经实测，以记录表中的实际结果为准</div>
+</div>
+</div>
+</body>
+</html>
