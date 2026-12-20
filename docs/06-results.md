@@ -1,6 +1,6 @@
 # 06 · 实验结果汇总
 
-本页汇总全部实测数据与出处。机器可读版：[`results/measurements.csv`](../results/measurements.csv)；原始终端输出：[`results/logs/`](../results/logs/)；完整上下文见 `docs/manuals/` 的四份原始手册。
+本页汇总全部实测数据与出处。机器可读版：[`results/measurements.csv`](../results/measurements.csv)；Lab Manual 原始终端输出：[`results/lab-manual/`](../results/lab-manual/)；完整上下文见 `docs/manuals/` 的四份原始手册。
 
 > 口径：单台自建主机（ESXi 8.0.3 + Tesla P40 + ConnectX-4 Lx），2026-11 至 2026-12 实测。vGPU 为时间片共享，其他虚机并发或宿主负载会带来小幅波动。未标注的「理论值」未单独核实。
 
@@ -59,7 +59,7 @@
 
 | 等级 | 条目 | 依据 |
 |---|---|---|
-| 多次重复 / 长时验证 | RoCE 带宽（5 分钟）、稳态训练吞吐（epoch 1–3）、NCCL、llama-bench（自带多次取均值与误差） | 原始日志 |
-| 单次测量（方向可信，绝对值有波动） | batch 扫描（每格 1 epoch 含预热）、benchmark 开关对照 | 原始日志；存在一处方向矛盾，已在 [04](04-training.md) 标出，未下定论 |
+| 多次重复 / 长时验证 | RoCE 带宽（5 分钟）、稳态训练吞吐（epoch 1–3）、NCCL、llama-bench（自带多次取均值与误差） | Lab Manual 原始输出 |
+| 单次测量（方向可信，绝对值有波动） | batch 扫描（每格 1 epoch 含预热）、benchmark 开关对照 | Lab Manual 原始输出；存在一处方向矛盾，已在 [04](04-training.md) 标出，未下定论 |
 | 仅架构语义、未实测 | vGPU 双机并发总吞吐 ≈ 单卡、vGPU 故障隔离程度、P40 PCIe/NUMA 细节 | 明确列为未完成项 |
 | 理论 / 未核实 | P40 理论 FP32 12 TFLOPS、显存带宽 346 GB/s、ESXi vNUMA 默认阈值 | 文中已标注 |

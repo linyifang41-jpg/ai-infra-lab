@@ -104,7 +104,7 @@ GPU 与网卡在虚机内同处 `03:` 总线，`nvidia-smi topo -m` 关系为 **
 
 ## 4. 数据总表
 
-全部原始数值、配置与出处见 [06 · 实验结果汇总](docs/06-results.md)，机器可读版本见 [`results/measurements.csv`](results/measurements.csv)，原始日志见 [`results/logs/`](results/logs/)。
+全部原始数值、配置与出处见 [06 · 实验结果汇总](docs/06-results.md)，机器可读版本见 [`results/measurements.csv`](results/measurements.csv)，Lab Manual 原始输出见 [`results/lab-manual/`](results/lab-manual/)。
 
 | 类别 | 配置 | 指标 | 结果 |
 |---|---|---|---|
@@ -161,7 +161,7 @@ ai-infra-lab/
 │   └── verify_vgpu.sh         vGPU / 许可 / CUDA 状态检查
 ├── results/
 │   ├── measurements.csv       机器可读数据总表
-│   └── logs/                  原始终端输出（按日期与机器标注）
+│   └── lab-manual/            Lab Manual 原始终端输出（按日期与机器标注）
 ├── mkdocs.yml                 文档站配置（GitHub Pages）
 └── .github/workflows/pages.yml
 ```
@@ -202,7 +202,7 @@ bash code/bench_llama.sh ~/models/Meta-Llama-3.1-8B-Instruct-Q4_K_M.gguf
 
 ## Abstract (EN)
 
-This repository documents a hands-on AI infrastructure lab built on a single self-hosted ESXi 8.0.3 host. A 24 GB Tesla P40 is time-sliced through NVIDIA vGPU 16.11 into two `P40-12Q` instances, and two Ubuntu VMs are connected by PCI-passthrough ConnectX-4 Lx 25GbE RoCE v2. Measured results: RDMA Write 24.49 Gb/s (~98% line rate) and 1.15 µs typical latency; 10/10 vGPU acceptance checks passed with no RoCE regression (24.46 Gb/s); PyTorch 2.14.1 on Pascal `sm_61` reaches 8.83 TFLOPS FP32, +60% training throughput after removing a CPU bottleneck, and shows AMP is 21% *slower*; llama.cpp with Llama 3.1 8B Q4_K_M reaches 970/46.3 tokens/s on GPU vs 376/6.5 tokens/s on 8 vCPU. Every number comes from recorded logs; unfinished stages (multi-node DDP, RPC distributed inference) are explicitly marked as pending.
+This repository documents a hands-on AI infrastructure lab built on a single self-hosted ESXi 8.0.3 host. A 24 GB Tesla P40 is time-sliced through NVIDIA vGPU 16.11 into two `P40-12Q` instances, and two Ubuntu VMs are connected by PCI-passthrough ConnectX-4 Lx 25GbE RoCE v2. Measured results: RDMA Write 24.49 Gb/s (~98% line rate) and 1.15 µs typical latency; 10/10 vGPU acceptance checks passed with no RoCE regression (24.46 Gb/s); PyTorch 2.14.1 on Pascal `sm_61` reaches 8.83 TFLOPS FP32, +60% training throughput after removing a CPU bottleneck, and shows AMP is 21% *slower*; llama.cpp with Llama 3.1 8B Q4_K_M reaches 970/46.3 tokens/s on GPU vs 376/6.5 tokens/s on 8 vCPU. Every number comes from recorded Lab Manual outputs; unfinished stages (multi-node DDP, RPC distributed inference) are explicitly marked as pending.
 
 ---
 
